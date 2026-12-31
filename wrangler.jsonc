@@ -1,0 +1,10 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "flyero",
+  "compatibility_date": "2026-12-31",
+  // Static SPA: every unmatched navigation request is served dist/index.html.
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application"
+  }
+}
