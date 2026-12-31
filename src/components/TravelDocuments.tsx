@@ -1,226 +1,287 @@
-import QRCode from 'qrcode';
-import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas';
-import { useState } from 'react';
-import type { Booking } from '@/App';
-import { Download, FileText, Printer } from 'lucide-react';
+import QRCode from "qrcode";
+import jsPDF from "jspdf";
+import html2canvas from "html2canvas";
+import { useState } from "react";
+import type { Booking } from "@/App";
+import { Download, FileText, Printer } from "lucide-react";
 
-type DocumentKind = 'eticket' | 'boarding';
+type DocumentKind = "eticket" | "boarding";
 
-const fallbackPhoto = 'https://images.pexels.com/photos/16771428/pexels-photo-16771428.png?auto=compress&cs=tinysrgb&h=650&w=940';
-const boardingFadedPhoto = 'https://images.pexels.com/photos/35910813/pexels-photo-35910813.jpeg?auto=compress&cs=tinysrgb&h=1200&w=800';
+const fallbackPhoto =
+  "https://images.pexels.com/photos/460672/pexels-photo-460672.jpeg?auto=compress&cs=tinysrgb&h=650&w=940";
 
-const esc = (value: unknown) => String(value ?? '').replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char] as string));
+const esc = (value: unknown) =>
+  String(value ?? "").replace(
+    /[&<>"']/g,
+    (char) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        char
+      ] as string,
+  );
 
-const longDate = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'long', day: 'numeric', year: 'numeric' });
+const longDate = (value: string) =>
+  new Date(`${value}T12:00:00`).toLocaleDateString("en-US", {
+    weekday: "short",
+    month: "long",
+    day: "numeric",
+    year: "numeric",
+  });
 
-const boardingQrPayload = (booking: Booking) => `FLYERO|BP|${booking.booking_reference}|${booking.passenger_name}|${booking.travel_date}|SEAT:${booking.seat_number ?? '--'}|GROUP:${booking.boarding_group ?? '--'}|TKT:${booking.ticket_number ?? booking.booking_reference}`;
+export const verifyUrl = (reference: string) => {
+  const origin =
+    typeof window !== "undefined" && window.location.origin
+      ? window.location.origin
+      : "https://flyero.trustonline.workers.dev";
+  return `${origin}/verify?ref=${encodeURIComponent(reference)}`;
+};
 
-const ticketQrPayload = (booking: Booking) => `FLYERO|ET|${booking.booking_reference}|${booking.passenger_name}|${booking.travel_date}|PAX:${booking.passengers}|TOTAL:$${Number(booking.total_amount).toFixed(2)}`;
-
-// A4 at 96dpi for the e-ticket; the boarding pass keeps its compact landscape size.
 const ETICKET_WIDTH = 794;
 const ETICKET_HEIGHT = 1123;
 const BOARDING_WIDTH = 640;
-const BOARDING_HEIGHT = 378;
+const BOARDING_HEIGHT = 380;
 
-const noticeText = 'Please arrive at the airport at least 45 minutes before your departure time. Check-in closes 30 minutes before departure.';
+const arrivalNotice =
+  "Arrive at the airport at least 2 hours before departure for international flights and 45 minutes before check-in closes.";
 
-// Deterministic pseudo-barcode: bar widths vary with the booking reference so every pass looks unique.
-const barcodeBars = (seed: string) => {
-  let hash = 7;
-  for (const char of seed) hash = (hash * 31 + char.charCodeAt(0)) % 997;
-  return Array.from({ length: 48 }, () => {
-    hash = (hash * 137 + 71) % 997;
-    return 1 + (hash % 3);
-  });
-};
+const disclaimers = [
+  "This document is issued by Flyero as a simulated booking record. Scan the code on this page to confirm the ticket is authentic and to view the live itinerary for this booking.",
+  "The named passenger must present a valid passport or national identity document at check-in. Names on the ticket cannot be transferred to another traveller.",
+  "Fares are quoted per passenger in United States dollars and include the base fare and applicable taxes shown at the time of booking. Optional bags, seat selection, priority boarding and travel insurance are itemised separately on the receipt.",
+  "Carriage is subject to the Flyero Conditions of Carriage and the operating airline's own terms. Schedules, aircraft type and routings may change for operational, weather or safety reasons.",
+  "Baggage allowances are set by the operating airline. Excess, oversized or prohibited items are chargeable at the airport. Cabin baggage must fit the overhead locker dimensions.",
+  "Refunds and changes follow the Fare Rules for the booked cabin. Taxes and government charges may be refundable even when the fare is not.",
+  "Flyero is not liable for missed connections caused by late arrival at the airport, security delays, or failure to hold the required travel documents.",
+];
 
-function buildDocumentHtml(booking: Booking, kind: DocumentKind, qrDataUrl: string) {
-  const isBoarding = kind === 'boarding';
-  const origin = booking.flights?.origin_city ?? 'Origin';
-  const destination = booking.flights?.destination_city ?? 'Destination';
-  const originCode = origin.slice(0, 3).toUpperCase();
-  const destinationCode = destination.slice(0, 3).toUpperCase();
-  const airline = booking.flights?.airline ?? 'Flyero';
+function buildDocumentHtml(
+  booking: Booking,
+  kind: DocumentKind,
+  qrDataUrl: string,
+) {
+  const isBoarding = kind === "boarding";
+  const origin = booking.flights?.origin_city ?? "Origin";
+  const destination = booking.flights?.destination_city ?? "Destination";
+  const originCode =
+    booking.flights?.origin_code?.toUpperCase() ??
+    origin.slice(0, 3).toUpperCase();
+  const destinationCode =
+    booking.flights?.destination_code?.toUpperCase() ??
+    destination.slice(0, 3).toUpperCase();
+  const airline = booking.flights?.airline ?? "Flyero";
   const photo = booking.flights?.image_url || fallbackPhoto;
-  const title = isBoarding ? 'Boarding Pass' : 'E-Ticket';
-  const seat = booking.seat_number ?? (isBoarding ? '--' : 'Pending check-in');
-  const departureTime = booking.flights?.departure_time ?? '--:--';
-  const arrivalTime = booking.flights?.arrival_time ?? '--:--';
-  const gender = booking.passenger_gender || 'Not specified';
-  const stopoverCities = String(booking.flights?.stopover_cities ?? '').split(',').map((city) => city.trim()).filter(Boolean);
-  const stopoverLabel = stopoverCities.length ? stopoverCities.join(' → ') : 'Non-stop';
+  const title = isBoarding ? "Boarding Pass" : "E-Ticket";
+  const seat = booking.seat_number ?? (isBoarding ? "--" : "Pending check-in");
+  const departureTime = booking.flights?.departure_time ?? "--:--";
+  const arrivalTime = booking.flights?.arrival_time ?? "--:--";
+  const gender = booking.passenger_gender || "Not specified";
+  const stopoverCities = String(booking.flights?.stopover_cities ?? "")
+    .split(",")
+    .map((city) => city.trim())
+    .filter(Boolean);
+  const stopoverLabel = stopoverCities.length
+    ? stopoverCities.join(" -> ")
+    : "Non-stop";
+
+  // Shared reset: every document renders upright, non-italic text on a single baseline grid.
+  const baseCss = `
+    .flydoc, .flydoc * { font-style: normal; font-synthesis: none; box-sizing: border-box; }
+    .flydoc { display: flex; flex-direction: column; overflow: hidden; background: #ffffff; color: #101d3d; font-family: "Helvetica Neue", Arial, Helvetica, sans-serif; }
+    .flydoc .brand { font-weight: 800; letter-spacing: -0.4px; }
+    .flydoc .brand span { color: #ff4f54; }
+    .flydoc .qr { display: block; border: 0; border-radius: 0; box-shadow: none; padding: 0; background: #fff; }
+    .flydoc .bar { background: #f4b400; color: #101d3d; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 24px; }
+    .flydoc .bar .bar-brand { font-weight: 800; font-size: 13px; line-height: 1; letter-spacing: -0.3px; }
+    .flydoc .bar .bar-brand span { color: #b3261e; }
+    .flydoc .bar .bar-note { flex: 1; text-align: center; font-size: 8.5px; line-height: 1; letter-spacing: 0.3px; }
+    .flydoc .bar .bar-mark { font-size: 13px; line-height: 1; font-weight: 700; }
+  `;
 
   if (isBoarding) {
-    const infoCells = [
-      ['Passenger', booking.passenger_name],
-      ['Date', longDate(booking.travel_date)],
-      ['Flight', booking.booking_reference],
-      ['Airline', airline],
-      ['Seat', seat],
-      ['Boarding group', `Group ${booking.boarding_group ?? '--'}`],
-      ['Ticket no.', booking.ticket_number ?? booking.booking_reference],
-      ['Departure', departureTime],
-    ];
-    const cells = infoCells.map(([label, value]) => `<div><small>${esc(label)}</small><strong>${esc(value)}</strong></div>`).join('');
+    const cells = [
+      ["Passenger", booking.passenger_name],
+      ["Date", longDate(booking.travel_date)],
+      ["Flight", booking.booking_reference],
+      ["Airline", airline],
+      ["Seat", seat],
+      ["Group", `Group ${booking.boarding_group ?? "--"}`],
+      ["Departure", departureTime],
+      ["Gate closes", "30 min before"],
+    ]
+      .map(
+        ([label, value]) =>
+          `<div><small>${esc(label)}</small><strong>${esc(value)}</strong></div>`,
+      )
+      .join("");
     return `<div class="flydoc" xmlns="http://www.w3.org/1999/xhtml">
     <style>
-      .flydoc { width: ${BOARDING_WIDTH}px; height: ${BOARDING_HEIGHT}px; display: flex; flex-direction: column; background: #ffffff; color: #16243f; font-family: Arial, Helvetica, sans-serif; }
-      .flydoc .cover { position: relative; height: 100px; background-size: cover; background-position: center; display: flex; align-items: flex-end; }
-      .flydoc .cover:before { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, rgba(7, 22, 64, .93) 10%, rgba(13, 34, 100, .74) 55%, rgba(232, 85, 90, .38)); }
-      .flydoc .cover-top { position: relative; display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 12px 20px; }
-      .flydoc .brand { color: #fff; font: 800 17px Arial, sans-serif; }
-      .flydoc .brand span { color: #ff5d5d; }
-      .flydoc .badge { color: #fff; font-size: 7px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; background: rgba(255, 93, 93, .92); padding: 4px 9px; border-radius: 99px; }
-      .flydoc .ribbon { display: flex; justify-content: space-between; align-items: center; background: linear-gradient(90deg, #e8555a, #ff4f54); color: #fff; padding: 6px 20px; font-size: 8px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
-      .flydoc .pass-body { position: relative; display: grid; grid-template-columns: 96px 1fr 118px; gap: 14px; padding: 16px 20px 14px; background: #ffffff; flex: 1; overflow: hidden; }
-      .flydoc .pass-photo { position: absolute; left: 0; top: 0; bottom: 0; width: 96px; opacity: .16; background-size: cover; background-position: center; }
-      .flydoc .pass-photo:after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(255,255,255,0) 40%, #ffffff 100%); }
-      .flydoc .pass-route { position: relative; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
-      .flydoc .pass-route .times { display: flex; align-items: center; gap: 8px; }
-      .flydoc .pass-route .times b { font: 800 15px Arial, sans-serif; color: #0d2264; }
-      .flydoc .pass-route .times i { flex: 1; border-top: 2px dashed #c9d4ec; position: relative; }
-      .flydoc .pass-route .times i:after { content: ''; position: absolute; right: -1px; top: -4px; border-left: 7px solid #ff4f54; border-top: 4px solid transparent; border-bottom: 4px solid transparent; }
-      .flydoc .pass-route .cities { display: flex; justify-content: space-between; color: #8b97aa; font-size: 7.5px; letter-spacing: 1px; text-transform: uppercase; }
-      .flydoc .info-grid { position: relative; display: grid; grid-template-columns: 1fr 1fr; gap: 7px 10px; align-content: center; }
-      .flydoc .info-grid div small { display: block; color: #8b97aa; font-size: 6.5px; letter-spacing: 1.1px; text-transform: uppercase; }
-      .flydoc .info-grid div strong { display: block; color: #16243f; font-size: 9px; margin-top: 1px; line-height: 1.3; }
-      .flydoc .qr-side { border: 2px dashed #c9d4ec; border-radius: 10px; padding: 8px 7px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; background: #fff; }
-      .flydoc .qr-side img { width: 84px; height: 84px; display: block; }
-      .flydoc .qr-side b { color: #16243f; font-size: 8px; text-align: center; }
-      .flydoc .pass-footer { background: linear-gradient(90deg, #071640, #0d2264); color: #c3cfeb; padding: 8px 20px; display: flex; justify-content: space-between; align-items: center; gap: 10px; font-size: 7px; border-top: 3px solid #ff4f54; }
-      .flydoc .pass-footer b { color: #fff; font: 800 11px Arial, sans-serif; }
-      .flydoc .pass-footer b span { color: #ff5d5d; }
-      .flydoc .pass-footer .notice { flex: 1; text-align: center; letter-spacing: .3px; }
-      .flydoc .barcode-strip { display: flex; align-items: center; gap: 16px; padding: 8px 20px; background: #fff; border-bottom: 1px solid #e3e9f6; }
-      .flydoc .barcode-strip .bars { display: flex; align-items: stretch; gap: 2px; height: 30px; flex: 1; }
-      .flydoc .barcode-strip .bars i { display: block; background: #101d3d; }
-      .flydoc .barcode-strip small { color: #4a5a7d; font-size: 8px; letter-spacing: 1.5px; white-space: nowrap; }
+      ${baseCss}
+      .flydoc { width: ${BOARDING_WIDTH}px; height: ${BOARDING_HEIGHT}px; }
+      .flydoc .head { display: flex; align-items: center; justify-content: space-between; padding: 12px 22px; background: #0b1736; color: #fff; }
+      .flydoc .head .brand { font-size: 17px; }
+      .flydoc .head .tag { font-size: 8px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; color: #0b1736; background: #f4b400; padding: 4px 9px; }
+      .flydoc .body { flex: 1; display: grid; grid-template-columns: 1fr 156px; gap: 16px; padding: 14px 22px; position: relative; }
+      .flydoc .col { position: relative; display: flex; flex-direction: column; gap: 10px; }
+      .flydoc .route { display: flex; align-items: center; gap: 10px; padding-bottom: 4px; }
+      .flydoc .route b { font-size: 20px; font-weight: 800; color: #0b1736; line-height: 1; }
+      .flydoc .route i { flex: 1; border-top: 1px solid #c9d4ec; position: relative; }
+      .flydoc .route i:after { content: ''; position: absolute; right: 0; top: -4px; border-left: 7px solid #ff4f54; border-top: 3.5px solid transparent; border-bottom: 3.5px solid transparent; }
+      .flydoc .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
+      .flydoc .grid small { display: block; font-size: 6.5px; letter-spacing: 1.1px; text-transform: uppercase; color: #7b88a1; }
+      .flydoc .grid strong { display: block; font-size: 9px; line-height: 1.35; color: #101d3d; margin-top: 1px; }
+      .flydoc .qr-col { display: flex; align-items: center; justify-content: center; }
+      .flydoc .qr-col .qr { width: 132px; height: 132px; }
+      .flydoc .bar { height: 34px; }
     </style>
-    <div class="cover" style="background-image: url('${esc(photo)}')">
-      <div class="cover-top"><span class="brand">Flyero<span>.</span></span><span class="badge">Verified ${esc(title)}</span></div>
-    </div>
-    <div class="ribbon"><span>${esc(title)}</span><b>REF ${esc(booking.booking_reference)}</b></div>
-    <div class="pass-body">
-      <div class="pass-photo" style="background-image: url('${esc(boardingFadedPhoto)}')" />
-      <div class="pass-route">
-        <div class="times"><b>${esc(departureTime)}</b><i /><b>${esc(arrivalTime)}</b></div>
-        <div class="cities"><span>${esc(originCode)} · ${esc(origin)}</span><span>${esc(destinationCode)} · ${esc(destination)}</span></div>
+    <div class="head"><span class="brand">Flyero<span>.</span></span><span class="tag">${esc(title)}</span></div>
+    <div class="body">
+      <div class="col">
+        <div class="route"><b>${esc(originCode)}</b><i /><b>${esc(destinationCode)}</b></div>
+        <div class="grid">${cells}</div>
       </div>
-      <div class="info-grid">${cells}</div>
-      <div class="qr-side"><img src="${esc(qrDataUrl)}" /><b>Scan at the gate</b></div>
+      <div class="qr-col"><img class="qr" src="${esc(qrDataUrl)}" /></div>
     </div>
-    <div class="barcode-strip"><div class="bars">${barcodeBars(booking.booking_reference).map((width) => `<i style="width:${width}px" />`).join('')}</div><small>REF ${esc(booking.booking_reference)} · ${esc(title.toUpperCase())}</small></div>
-    <div class="pass-footer"><b>Flyero<span>.</span></b><span class="notice">${esc(noticeText)}</span><span>flyero.com</span></div>
+    <div class="bar"><span class="bar-brand">Flyero<span>.</span></span><span class="bar-note">${esc(arrivalNotice)}</span><span class="bar-mark">&#10148;</span></div>
   </div>`;
   }
 
   const infoCells = [
-    ['Passenger', booking.passenger_name],
-    ['Gender', gender],
-    ['Reference', booking.booking_reference],
-    ['Date', longDate(booking.travel_date)],
-    ['Departure time', departureTime],
-    ['Arrival time', arrivalTime],
-    ['From', `${originCode} — ${origin}`],
-    ['To', `${destinationCode} — ${destination}`],
-    ['Airline', airline],
-    ['Cabin', 'Economy'],
-    ['Seat', seat],
-    ['Ticket no.', booking.ticket_number ?? booking.booking_reference],
-    ['Passengers', String(booking.passengers)],
-    ['Checked bags', String(booking.checked_bags ?? 0)],
-    ['Stopovers', stopoverLabel],
-    ['Total paid', `${Number(booking.total_amount).toLocaleString('en-US')}`],
-    ['Status', 'Confirmed — paid'],
+    ["Passenger", booking.passenger_name],
+    ["Reference", booking.booking_reference],
+    ["Travel date", longDate(booking.travel_date)],
+    ["Departure", departureTime],
+    ["Arrival", arrivalTime],
+    ["From", `${originCode} - ${origin}`],
+    ["To", `${destinationCode} - ${destination}`],
+    ["Airline", airline],
+    ["Seat", seat],
+    ["Routing", stopoverLabel],
+    ["Total paid", `${Number(booking.total_amount).toLocaleString("en-US")} USD`],
+    ["Status", "Confirmed and paid"],
   ];
-  const cells = infoCells.map(([label, value]) => `<div><small>${esc(label)}</small><strong>${esc(value)}</strong></div>`).join('');
+  const cells = infoCells
+    .map(
+      ([label, value]) =>
+        `<div><small>${esc(label)}</small><strong>${esc(value)}</strong></div>`,
+    )
+    .join("");
+  const terms = disclaimers
+    .map((line) => `<li>${esc(line)}</li>`)
+    .join("");
+
   return `<div class="flydoc" xmlns="http://www.w3.org/1999/xhtml">
     <style>
-      .flydoc { width: ${ETICKET_WIDTH}px; height: ${ETICKET_HEIGHT}px; display: flex; flex-direction: column; background: #ffffff; color: #16243f; font-family: Arial, Helvetica, sans-serif; }
-      .flydoc .cover { position: relative; height: 170px; background-size: cover; background-position: center; display: flex; align-items: flex-end; }
-      .flydoc .cover:before { content: ''; position: absolute; inset: 0; background: linear-gradient(115deg, rgba(7, 22, 64, .93) 10%, rgba(13, 34, 100, .74) 55%, rgba(232, 85, 90, .38)); }
-      .flydoc .cover-top { position: relative; display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 16px 30px; }
-      .flydoc .cover-title { position: relative; width: 100%; padding: 0 30px 18px; color: #fff; }
-      .flydoc .cover-title h1 { margin: 0; font: 800 30px Arial, sans-serif; letter-spacing: 1px; text-transform: uppercase; }
-      .flydoc .cover-title p { margin: 4px 0 0; font-size: 11px; color: #d7e0f5; letter-spacing: .5px; }
-      .flydoc .brand { color: #fff; font: 800 19px Arial, sans-serif; }
-      .flydoc .brand span { color: #ff5d5d; }
-      .flydoc .badge { color: #fff; font-size: 8px; font-weight: 700; letter-spacing: 1.5px; text-transform: uppercase; background: rgba(255, 93, 93, .92); padding: 5px 11px; border-radius: 99px; }
-      .flydoc .ribbon { display: flex; justify-content: space-between; align-items: center; background: linear-gradient(90deg, #e8555a, #ff4f54); color: #fff; padding: 9px 30px; font-size: 10px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; }
-      .flydoc .doc-body { display: grid; grid-template-columns: 1fr 150px; gap: 20px; padding: 24px 30px; background: #f7f9ff; flex: 1; }
-      .flydoc .main-col { display: flex; flex-direction: column; gap: 18px; }
-      .flydoc .route-panel { background: #fff; border: 1px solid #dde5f5; border-radius: 12px; padding: 18px 20px; }
-      .flydoc .route-panel .times { display: flex; align-items: center; gap: 14px; }
-      .flydoc .route-panel .times div small { display: block; color: #8b97aa; font-size: 8px; letter-spacing: 1.2px; text-transform: uppercase; }
-      .flydoc .route-panel .times div b { display: block; font: 800 21px Arial, sans-serif; color: #0d2264; }
-      .flydoc .route-panel .times div span { display: block; color: #4a5a7d; font-size: 10px; margin-top: 2px; }
-      .flydoc .route-panel .times i { flex: 1; border-top: 2px dashed #c9d4ec; position: relative; }
-      .flydoc .route-panel .times i:after { content: ''; position: absolute; right: -1px; top: -5px; border-left: 9px solid #ff4f54; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
-      .flydoc .route-panel .duration { text-align: center; color: #8b97aa; font-size: 8.5px; letter-spacing: 1.5px; text-transform: uppercase; margin-top: 10px; }
-      .flydoc .info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px 18px; align-content: start; }
-      .flydoc .info-grid div { background: #fff; border: 1px solid #dde5f5; border-radius: 9px; padding: 10px 12px; }
-      .flydoc .info-grid div small { display: block; color: #8b97aa; font-size: 7.5px; letter-spacing: 1.2px; text-transform: uppercase; }
-      .flydoc .info-grid div strong { display: block; color: #16243f; font-size: 11.5px; margin-top: 3px; line-height: 1.35; }
-      .flydoc .qr-side { border: 2px dashed #c9d4ec; border-radius: 12px; padding: 14px 12px; display: flex; flex-direction: column; align-items: center; gap: 8px; background: #fff; align-self: start; }
-      .flydoc .qr-side img { width: 118px; height: 118px; display: block; }
-      .flydoc .qr-side b { color: #16243f; font-size: 9.5px; text-align: center; }
-      .flydoc .qr-side span { color: #8b97aa; font-size: 8px; letter-spacing: 1px; text-transform: uppercase; }
-      .flydoc .notice { display: flex; gap: 12px; align-items: flex-start; background: #fff8ec; border: 1px solid #f0dcb8; border-left: 4px solid #e8a13c; border-radius: 10px; padding: 13px 16px; }
-      .flydoc .notice b { color: #8a5a13; font-size: 10.5px; letter-spacing: .8px; text-transform: uppercase; display: block; margin-bottom: 3px; }
-      .flydoc .notice p { margin: 0; color: #6b5a35; font-size: 10.5px; line-height: 1.55; }
-      .flydoc .doc-footer { background: linear-gradient(90deg, #071640, #0d2264); color: #c3cfeb; padding: 16px 30px; display: flex; justify-content: space-between; align-items: center; gap: 14px; font-size: 9px; border-top: 4px solid #ff4f54; }
-      .flydoc .doc-footer b { color: #fff; font: 800 15px Arial, sans-serif; }
-      .flydoc .doc-footer b span { color: #ff5d5d; }
-      .flydoc .doc-footer .footer-notice { flex: 1; text-align: center; letter-spacing: .3px; }
+      ${baseCss}
+      .flydoc { width: ${ETICKET_WIDTH}px; height: ${ETICKET_HEIGHT}px; }
+      .flydoc .head { display: block; position: relative; background-image: url('${esc(photo)}'); background-size: cover; background-position: center; color: #fff; padding: 26px 34px 22px; }
+      .flydoc .head:before { content: ''; position: absolute; inset: 0; background: linear-gradient(112deg, rgba(6, 16, 44, 0.96) 20%, rgba(9, 26, 74, 0.88) 62%, rgba(12, 40, 110, 0.72)); }
+      .flydoc .head > * { position: relative; }
+      .flydoc .head-top { display: flex; align-items: center; justify-content: space-between; }
+      .flydoc .head .brand { font-size: 20px; }
+      .flydoc .head .tag { font-size: 8px; font-weight: 700; letter-spacing: 1.8px; text-transform: uppercase; color: #0b1736; background: #f4b400; padding: 5px 11px; }
+      .flydoc .head h1 { margin: 26px 0 0; font-size: 34px; font-weight: 800; letter-spacing: -0.8px; text-transform: uppercase; }
+      .flydoc .head p { margin: 6px 0 0; font-size: 10px; letter-spacing: 0.6px; color: #cfd9f2; }
+      .flydoc .strip { display: flex; align-items: center; justify-content: space-between; background: #0b1736; color: #cfd9f2; padding: 10px 34px; font-size: 9px; letter-spacing: 1.4px; text-transform: uppercase; }
+      .flydoc .strip b { color: #f4b400; letter-spacing: 1.4px; }
+      .flydoc .body { flex: 1; display: grid; grid-template-columns: 1fr 226px; gap: 26px; padding: 26px 34px 20px; }
+      .flydoc .main { display: flex; flex-direction: column; justify-content: center; gap: 22px; }
+      .flydoc .route { border: 1px solid #e2e8f5; padding: 20px 22px; }
+      .flydoc .route .times { display: flex; align-items: flex-start; gap: 18px; }
+      .flydoc .route .times small { display: block; font-size: 7.5px; letter-spacing: 1.3px; text-transform: uppercase; color: #7b88a1; }
+      .flydoc .route .times b { display: block; font-size: 24px; font-weight: 800; color: #0b1736; line-height: 1.1; margin-top: 2px; }
+      .flydoc .route .times span { display: block; font-size: 10px; color: #45536e; margin-top: 3px; }
+      .flydoc .route .times i { flex: 1; border-top: 1px solid #c9d4ec; margin-top: 26px; position: relative; }
+      .flydoc .route .times i:after { content: ''; position: absolute; right: 0; top: -5px; border-left: 9px solid #ff4f54; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; }
+      .flydoc .route .meta { display: flex; justify-content: space-between; margin-top: 14px; padding-top: 12px; border-top: 1px solid #eef2fa; font-size: 8.5px; letter-spacing: 1.1px; text-transform: uppercase; color: #5b6a86; }
+      .flydoc .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; }
+      .flydoc .grid div { border-bottom: 1px solid #eef2fa; padding-bottom: 8px; }
+      .flydoc .grid small { display: block; font-size: 7px; letter-spacing: 1.2px; text-transform: uppercase; color: #7b88a1; }
+      .flydoc .grid strong { display: block; font-size: 11px; line-height: 1.4; color: #101d3d; margin-top: 3px; }
+      .flydoc .qr-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 10px; }
+      .flydoc .qr-col .qr { width: 200px; height: 200px; }
+      .flydoc .terms { margin: 0 34px 18px; border-top: 1px solid #e2e8f5; padding-top: 14px; }
+      .flydoc .terms h2 { margin: 0 0 8px; font-size: 9px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; color: #0b1736; }
+      .flydoc .terms ul { margin: 0; padding-left: 14px; }
+      .flydoc .terms li { font-size: 8px; line-height: 1.65; color: #5b6a86; margin-bottom: 5px; }
+      .flydoc .bar { height: 44px; }
     </style>
-    <div class="cover" style="background-image: url('${esc(photo)}')">
-      <div class="cover-top"><span class="brand">Flyero<span>.</span></span><span class="badge">Verified ${esc(title)}</span></div>
-      <div class="cover-title"><h1>${esc(title)}</h1><p>REF ${esc(booking.booking_reference)} · Issued by Flyero</p></div>
+    <div class="head">
+      <div class="head-top"><span class="brand">Flyero<span>.</span></span><span class="tag">Verified ${esc(title)}</span></div>
+      <h1>${esc(title)}</h1>
+      <p>Reference ${esc(booking.booking_reference)} &middot; Issued by Flyero &middot; Electronic document</p>
     </div>
-    <div class="ribbon"><span>Electronic ticket · Economy</span><b>REF ${esc(booking.booking_reference)}</b></div>
-    <div class="doc-body">
-      <div class="main-col">
-        <div class="route-panel">
+    <div class="strip"><span>Electronic ticket &middot; Economy</span><b>REF ${esc(booking.booking_reference)}</b></div>
+    <div class="body">
+      <div class="main">
+        <div class="route">
           <div class="times">
-            <div><small>Departure</small><b>${esc(departureTime)}</b><span>${esc(originCode)} · ${esc(origin)}</span></div>
+            <div><small>Departure</small><b>${esc(departureTime)}</b><span>${esc(originCode)} - ${esc(origin)}</span></div>
             <i />
-            <div style="text-align: right"><small>Arrival</small><b>${esc(arrivalTime)}</b><span>${esc(destinationCode)} · ${esc(destination)}</span></div>
+            <div style="text-align: right"><small>Arrival</small><b>${esc(arrivalTime)}</b><span>${esc(destinationCode)} - ${esc(destination)}</span></div>
           </div>
-          <div class="duration">${esc(longDate(booking.travel_date))}${stopoverCities.length ? ` · Via ${esc(stopoverLabel)}` : ' · Non-stop'}</div>
+          <div class="meta"><span>${esc(longDate(booking.travel_date))}</span><span>${esc(stopoverCities.length ? `Via ${stopoverLabel}` : "Non-stop")}</span></div>
         </div>
-        <div class="info-grid">${cells}</div>
+        <div class="grid">${cells}</div>
       </div>
-      <div class="qr-side"><img src="${esc(qrDataUrl)}" /><b>Scan to verify</b><span>${esc(booking.booking_reference)}</span></div>
+      <div class="qr-col">
+        <img class="qr" src="${esc(qrDataUrl)}" />
+      </div>
     </div>
-    <div class="notice"><div><b>Important arrival advisory</b><p>${esc(noticeText)}</p></div></div>
-    <div class="doc-footer"><b>Flyero<span>.</span></b><span class="footer-notice">${esc(noticeText)}</span><span>flyero.com</span></div>
+    <div class="terms"><h2>Conditions of carriage and disclaimers</h2><ul>${terms}</ul></div>
+    <div class="bar"><span class="bar-brand">Flyero<span>.</span></span><span class="bar-note">${esc(arrivalNotice)}</span><span class="bar-mark">&#10148;</span></div>
   </div>`;
 }
+
+// Documents are styled through class names embedded in the markup, so two renders
+// must never share the DOM at once or their styles bleed into each other.
+let renderQueue: Promise<unknown> = Promise.resolve();
+const serialise = <T,>(task: () => Promise<T>): Promise<T> => {
+  const run = renderQueue.then(task, task);
+  renderQueue = run.catch(() => undefined);
+  return run;
+};
 
 let sharedLayer: HTMLDivElement | null = null;
 
 function getLayer() {
   if (!sharedLayer) {
-    sharedLayer = document.createElement('div');
+    sharedLayer = document.createElement("div");
     sharedLayer.style.cssText = `position: fixed; left: -10000px; top: 0; width: ${ETICKET_WIDTH}px;`;
     document.body.appendChild(sharedLayer);
   }
   return sharedLayer;
 }
 
-async function renderDocument(booking: Booking, kind: DocumentKind): Promise<string> {
-  const qrDataUrl = await QRCode.toDataURL(kind === 'boarding' ? boardingQrPayload(booking) : ticketQrPayload(booking), { margin: 0, width: 220, color: { dark: '#101d3d', light: '#ffffff' } });
+export function renderDocument(
+  booking: Booking,
+  kind: DocumentKind,
+): Promise<string> {
+  return serialise(() => renderDocumentNow(booking, kind));
+}
+
+async function renderDocumentNow(
+  booking: Booking,
+  kind: DocumentKind,
+): Promise<string> {
+  const qrDataUrl = await QRCode.toDataURL(verifyUrl(booking.booking_reference), {
+    margin: 0,
+    width: 512,
+    errorCorrectionLevel: "M",
+    color: { dark: "#101d3d", light: "#ffffff" },
+  });
   const layer = getLayer();
-  const host = document.createElement('div');
+  const host = document.createElement("div");
   host.innerHTML = buildDocumentHtml(booking, kind, qrDataUrl);
   const node = host.firstElementChild as HTMLElement;
   layer.appendChild(node);
   try {
     await document.fonts.ready;
-    const canvas = await html2canvas(node, { scale: 2.4, backgroundColor: '#ffffff', useCORS: true, logging: false });
-    return canvas.toDataURL('image/png');
+    const canvas = await html2canvas(node, {
+      scale: 2.4,
+      backgroundColor: "#ffffff",
+      useCORS: true,
+      logging: false,
+    });
+    return canvas.toDataURL("image/png");
   } finally {
     node.remove();
   }
@@ -228,51 +289,81 @@ async function renderDocument(booking: Booking, kind: DocumentKind): Promise<str
 
 async function downloadPng(booking: Booking, kind: DocumentKind) {
   const dataUrl = await renderDocument(booking, kind);
-  const link = document.createElement('a');
+  const link = document.createElement("a");
   link.href = dataUrl;
-  link.download = `flyero-${kind === 'boarding' ? 'boarding-pass' : 'e-ticket'}-${booking.booking_reference}.png`;
+  link.download = `flyero-${kind === "boarding" ? "boarding-pass" : "e-ticket"}-${booking.booking_reference}.png`;
   link.click();
 }
 
 async function buildPdf(booking: Booking, kind: DocumentKind) {
   const dataUrl = await renderDocument(booking, kind);
-  const isBoarding = kind === 'boarding';
+  const isBoarding = kind === "boarding";
   const width = isBoarding ? BOARDING_WIDTH : ETICKET_WIDTH;
   const height = isBoarding ? BOARDING_HEIGHT : ETICKET_HEIGHT;
-  const pdf = new jsPDF({ unit: 'px', format: [width, height], orientation: isBoarding ? 'landscape' : 'portrait', hotfixes: ['px_scaling'] });
-  pdf.addImage(dataUrl, 'PNG', 0, 0, width, height);
+  const pdf = new jsPDF({
+    unit: "px",
+    format: [width, height],
+    orientation: isBoarding ? "landscape" : "portrait",
+    hotfixes: ["px_scaling"],
+  });
+  pdf.addImage(dataUrl, "PNG", 0, 0, width, height);
   return pdf;
 }
 
 async function downloadPdf(booking: Booking, kind: DocumentKind) {
-  buildPdf(booking, kind).then((pdf) => pdf.save(`flyero-${kind === 'boarding' ? 'boarding-pass' : 'e-ticket'}-${booking.booking_reference}.pdf`));
+  buildPdf(booking, kind).then((pdf) =>
+    pdf.save(
+      `flyero-${kind === "boarding" ? "boarding-pass" : "e-ticket"}-${booking.booking_reference}.pdf`,
+    ),
+  );
 }
 
 async function printDocument(booking: Booking, kind: DocumentKind) {
   const pdf = await buildPdf(booking, kind);
-  const blobUrl = pdf.output('bloburl') as unknown as string;
-  const frame = document.createElement('iframe');
-  frame.style.cssText = 'position: fixed; right: 0; bottom: 0; width: 0; height: 0; border: 0;';
+  const blobUrl = pdf.output("bloburl") as unknown as string;
+  const frame = document.createElement("iframe");
+  frame.style.cssText =
+    "position: fixed; right: 0; bottom: 0; width: 0; height: 0; border: 0;";
   frame.src = blobUrl;
-  frame.onload = () => { frame.contentWindow?.focus(); frame.contentWindow?.print(); };
+  frame.onload = () => {
+    frame.contentWindow?.focus();
+    frame.contentWindow?.print();
+  };
   document.body.appendChild(frame);
-  setTimeout(() => { frame.remove(); URL.revokeObjectURL(blobUrl); }, 60000);
+  setTimeout(() => {
+    frame.remove();
+    URL.revokeObjectURL(blobUrl);
+  }, 60000);
 }
 
-export const openETicket = (booking: Booking) => downloadPng(booking, 'eticket');
-export const openBoardingPassDoc = (booking: Booking) => downloadPng(booking, 'boarding');
-export const openETicketPdf = (booking: Booking) => downloadPdf(booking, 'eticket');
-export const openBoardingPassPdf = (booking: Booking) => downloadPdf(booking, 'boarding');
-export const printETicket = (booking: Booking) => printDocument(booking, 'eticket');
-export const printBoardingPassDoc = (booking: Booking) => printDocument(booking, 'boarding');
+export const openETicket = (booking: Booking) =>
+  downloadPng(booking, "eticket");
+export const openBoardingPassDoc = (booking: Booking) =>
+  downloadPng(booking, "boarding");
+export const openETicketPdf = (booking: Booking) =>
+  downloadPdf(booking, "eticket");
+export const openBoardingPassPdf = (booking: Booking) =>
+  downloadPdf(booking, "boarding");
+export const printETicket = (booking: Booking) =>
+  printDocument(booking, "eticket");
+export const printBoardingPassDoc = (booking: Booking) =>
+  printDocument(booking, "boarding");
 
-export function DocumentDownloads({ booking, kind, className }: { booking: Booking; kind: DocumentKind; className?: string }) {
-  const [busy, setBusy] = useState<'png' | 'pdf' | 'print' | null>(null);
-  const run = async (target: 'png' | 'pdf' | 'print') => {
+export function DocumentDownloads({
+  booking,
+  kind,
+  className,
+}: {
+  booking: Booking;
+  kind: DocumentKind;
+  className?: string;
+}) {
+  const [busy, setBusy] = useState<"png" | "pdf" | "print" | null>(null);
+  const run = async (target: "png" | "pdf" | "print") => {
     setBusy(target);
     try {
-      if (target === 'png') await downloadPng(booking, kind);
-      else if (target === 'pdf') await downloadPdf(booking, kind);
+      if (target === "png") await downloadPng(booking, kind);
+      else if (target === "pdf") await downloadPdf(booking, kind);
       else await printDocument(booking, kind);
     } catch {
       setBusy(null);
@@ -280,10 +371,31 @@ export function DocumentDownloads({ booking, kind, className }: { booking: Booki
     }
     setBusy(null);
   };
-  const label = kind === 'boarding' ? 'boarding pass' : 'e-ticket';
-  return <div className={className ?? 'boarding-actions'}>
-    <button className="primary-button" disabled={busy !== null} onClick={() => void run('pdf')}><FileText size={17} /> {busy === 'pdf' ? 'Preparing…' : `Download ${label} PDF`}</button>
-    <button className="outline-button" disabled={busy !== null} onClick={() => void run('print')}><Printer size={17} /> {busy === 'print' ? 'Opening…' : 'Print'}</button>
-    <button className="outline-button" disabled={busy !== null} onClick={() => void run('png')}><Download size={17} /> {busy === 'png' ? 'Preparing…' : 'Save image'}</button>
-  </div>;
+  const label = kind === "boarding" ? "boarding pass" : "e-ticket";
+  return (
+    <div className={className ?? "boarding-actions"}>
+      <button
+        className="primary-button"
+        disabled={busy !== null}
+        onClick={() => void run("pdf")}
+      >
+        <FileText size={17} />{" "}
+        {busy === "pdf" ? "Preparing…" : `Download ${label} PDF`}
+      </button>
+      <button
+        className="outline-button"
+        disabled={busy !== null}
+        onClick={() => void run("print")}
+      >
+        <Printer size={17} /> {busy === "print" ? "Opening…" : "Print"}
+      </button>
+      <button
+        className="outline-button"
+        disabled={busy !== null}
+        onClick={() => void run("png")}
+      >
+        <Download size={17} /> {busy === "png" ? "Preparing…" : "Save image"}
+      </button>
+    </div>
+  );
 }

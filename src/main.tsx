@@ -1,6 +1,8 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App.tsx';
+import VerifyPage from './components/VerifyPage.tsx';
+import PolicyPage from './components/PolicyPage.tsx';
 import { isSupabaseConfigured } from './lib/supabase';
 import './index.css';
 
@@ -29,7 +31,14 @@ const missingConfigNotice = (
   </div>
 );
 
+function Root() {
+  const path = window.location.pathname;
+  if (path.startsWith('/verify')) return <VerifyPage />;
+  if (path.startsWith('/policies')) return <PolicyPage />;
+  return <App />;
+}
+
 createRoot(document.getElementById('root')!).render(
-  <StrictMode>{isSupabaseConfigured ? <App /> : missingConfigNotice}</StrictMode>
+  <StrictMode>{isSupabaseConfigured ? <Root /> : missingConfigNotice}</StrictMode>
 );
 
