@@ -87,7 +87,7 @@ function buildDocumentHtml(
     .flydoc, .flydoc * { font-style: normal; font-synthesis: none; box-sizing: border-box; }
     .flydoc { display: flex; flex-direction: column; overflow: hidden; background: #ffffff; color: #101d3d; font-family: "Helvetica Neue", Arial, Helvetica, sans-serif; }
     .flydoc .brand { font-weight: 800; letter-spacing: -0.4px; }
-    .flydoc .brand span { color: #ff4f54; }
+    .flydoc .brand span { color: #ff3b3b; }
     .flydoc .qr { display: block; border: 0; border-radius: 0; box-shadow: none; padding: 0; background: #fff; }
     .flydoc .bar { background: #f4b400; color: #101d3d; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 24px; }
     .flydoc .bar .bar-brand { font-weight: 800; font-size: 13px; line-height: 1; letter-spacing: -0.3px; }
@@ -124,7 +124,7 @@ function buildDocumentHtml(
       .flydoc .route { display: flex; align-items: center; gap: 10px; padding-bottom: 4px; }
       .flydoc .route b { font-size: 20px; font-weight: 800; color: #0b1736; line-height: 1; }
       .flydoc .route i { flex: 1; border-top: 1px solid #c9d4ec; position: relative; }
-      .flydoc .route i:after { content: ''; position: absolute; right: 0; top: -4px; border-left: 7px solid #ff4f54; border-top: 3.5px solid transparent; border-bottom: 3.5px solid transparent; }
+      .flydoc .route i:after { content: ''; position: absolute; right: 0; top: -4px; border-left: 7px solid #ff3b3b; border-top: 3.5px solid transparent; border-bottom: 3.5px solid transparent; }
       .flydoc .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
       .flydoc .grid small { display: block; font-size: 6.5px; letter-spacing: 1.1px; text-transform: uppercase; color: #7b88a1; }
       .flydoc .grid strong { display: block; font-size: 9px; line-height: 1.35; color: #101d3d; margin-top: 1px; }
@@ -190,7 +190,7 @@ function buildDocumentHtml(
       .flydoc .route .times b { display: block; font-size: 24px; font-weight: 800; color: #0b1736; line-height: 1.1; margin-top: 2px; }
       .flydoc .route .times span { display: block; font-size: 10px; color: #45536e; margin-top: 3px; }
       .flydoc .route .times i { flex: 1; border-top: 1px solid #c9d4ec; margin-top: 26px; position: relative; }
-      .flydoc .route .times i:after { content: ''; position: absolute; right: 0; top: -5px; border-left: 9px solid #ff4f54; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; }
+      .flydoc .route .times i:after { content: ''; position: absolute; right: 0; top: -5px; border-left: 9px solid #ff3b3b; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; }
       .flydoc .route .meta { display: flex; justify-content: space-between; margin-top: 14px; padding-top: 12px; border-top: 1px solid #eef2fa; font-size: 8.5px; letter-spacing: 1.1px; text-transform: uppercase; color: #5b6a86; }
       .flydoc .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; }
       .flydoc .grid div { border-bottom: 1px solid #eef2fa; padding-bottom: 8px; }
