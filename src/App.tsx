@@ -13,7 +13,7 @@ import { EnhancedCheckout } from '@/components/CheckoutFlow';
 import { AirlineLogo } from '@/components/AirlineLogo';
 import { openETicket, openBoardingPassDoc, openETicketPdf, openBoardingPassPdf, DocumentDownloads } from '@/components/TravelDocuments';
 import { ensureFlightForBooking } from '@/lib/flightFactory';
-import { fallbackFlights, cityImages, defaultOrigin, defaultDestination } from '@/lib/routes';
+import { airlineColors, cityImages, defaultDestination, defaultOrigin, fallbackFlights } from '@/lib/routes';
 
 export type Flight = {
   id: string;
