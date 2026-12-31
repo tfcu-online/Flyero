@@ -13,7 +13,7 @@ import { EnhancedCheckout } from '@/components/CheckoutFlow';
 import { AirlineLogo } from '@/components/AirlineLogo';
 import { openETicket, openBoardingPassDoc, openETicketPdf, openBoardingPassPdf, DocumentDownloads } from '@/components/TravelDocuments';
 import { ensureFlightForBooking } from '@/lib/flightFactory';
-import { airlineColors, cityImages, defaultDestination, defaultOrigin, fallbackFlights } from '@/lib/routes';
+import { airlineColors, cityImages, defaultDestination, defaultOrigin, fallbackFlights, isBlockedRoute } from '@/lib/routes';
 
 export type Flight = {
   id: string;
@@ -103,7 +103,10 @@ function App() {
   useEffect(() => {
     const loadData = async () => {
       const flightResponse = await supabase.from('flights').select('*').eq('active', true).eq('approved', true).order('featured', { ascending: false });
-      setFlights(flightResponse.data?.length ? flightResponse.data as Flight[] : fallbackFlights);
+      const visibleFlights = ((flightResponse.data ?? []) as Flight[]).filter(
+        (flight) => !isBlockedRoute(flight),
+      );
+      setFlights(visibleFlights.length ? visibleFlights : fallbackFlights);
       if (currentUser) {
         const bookingResponse = await supabase.from('bookings').select('*, flights(origin_code, destination_code, origin_city, destination_city, airline, departure_time, arrival_time, stopover_cities, image_url)').order('created_at', { ascending: false });
         setBookings((bookingResponse.data ?? []) as Booking[]);

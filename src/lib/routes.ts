@@ -410,3 +410,17 @@ export const airlineColors: Record<string, { bg: string; color: string }> = {
   IB: { bg: "#d7192d", color: "#fff" },
   AM: { bg: "#0b2343", color: "#fff" },
 };
+
+// Cities that must never appear in inventory, whatever the database holds.
+// Lagos was removed at the owner's request; Mogadishu is excluded because the
+// brief limits African destinations to Cape Town and Djibouti.
+export const blockedCities = ["lagos", "mogadishu"];
+
+export const isBlockedRoute = (flight: {
+  origin_city?: string | null;
+  destination_city?: string | null;
+}) => {
+  const blocked = (city?: string | null) =>
+    Boolean(city) && blockedCities.includes(String(city).trim().toLowerCase());
+  return blocked(flight.origin_city) || blocked(flight.destination_city);
+};
