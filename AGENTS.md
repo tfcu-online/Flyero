@@ -83,3 +83,28 @@ weight on headings, generous body copy, one accent red (`#ff3b3b`) and deep navy
 heading is weight 800 and clamps to 88px on desktop; on phones it is fixed at 48px so
 "Where are you / flying next?" keeps its two-line wrap at 390px wide. Deal photos are requested
 from Pexels at 1400px so they stay sharp on retina screens.
+
+## Admin console
+
+- `/manage` opens `AdminConsole` in `src/App.tsx`. Access is decided by `src/lib/admin.ts`
+  `fetchAdminProfile()`, which reads `public.admin_users`; the RPCs check
+  `auth.jwt() -> 'app_metadata' ->> 'role' = 'admin'` via `public.is_admin()`.
+- The first time an admin signs in, `AdminGate` shows a QR code from `create_admin_totp()` and
+  turns on TOTP once a six digit code verifies. After that the gate asks for a code each browser
+  session (`sessionStorage` key `flyero.admin.unlocked`). `create_admin_totp(false)` re-uses a
+  pending secret so reloading the page does not invalidate a scanned QR code.
+- Recovery when an authenticator is lost: in the Supabase SQL editor run
+  `update public.admin_users set totp_secret = null, totp_enabled = false where email = '<admin>';`
+  and the next sign-in walks through enrolment again.
+- Team tab adds an existing traveller account by email (it never creates accounts), sets a title,
+  and grants the `flights`, `bookings`, `team`, `security` permissions. Security tab changes the
+  password and re-issues the authenticator secret.
+- Migrations live in `supabase/migrations/`. `admin_users` needs explicit table grants for
+  `authenticated`; without them PostgREST returns an empty result and the gate reports
+  "not an approved administrator".
+
+## Support launcher
+
+`src/components/SupportLauncher.tsx` hides the tawk.to bubble and shows its own 44px round button.
+It starts hidden, appears when the pointer enters the bottom-right 140px zone or when the page
+scrolls, and fades out again after five seconds of no interaction.
