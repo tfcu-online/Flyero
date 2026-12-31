@@ -1,0 +1,73 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { MessageCircle } from 'lucide-react';
+import { hasSupportChat } from '@/lib/tawk';
+
+const IDLE_MS = 6000;
+
+export function SupportLauncher() {
+  const [visible, setVisible] = useState(true);
+  const hideTimer = useRef<number | undefined>(undefined);
+
+  const scheduleHide = useCallback(() => {
+    window.clearTimeout(hideTimer.current);
+    hideTimer.current = window.setTimeout(() => setVisible(false), IDLE_MS);
+  }, []);
+
+  const reveal = useCallback(() => {
+    setVisible(true);
+    scheduleHide();
+  }, [scheduleHide]);
+
+  useEffect(() => {
+    if (!hasSupportChat) return;
+    // tawk.to draws its own launcher; hide it so this smaller one is the only entry point.
+    let attempts = 0;
+    const id = window.setInterval(() => {
+      const api = window.Tawk_API;
+      if (api?.hideWidget) {
+        api.hideWidget();
+        window.clearInterval(id);
+        return;
+      }
+      if (++attempts > 40) window.clearInterval(id);
+    }, 250);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    if (!hasSupportChat) return;
+    scheduleHide();
+    const onScroll = () => reveal();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', onScroll);
+      window.clearTimeout(hideTimer.current);
+    };
+  }, [reveal, scheduleHide]);
+
+  if (!hasSupportChat) return null;
+
+  const open = () => {
+    const api = window.Tawk_API;
+    api?.showWidget?.();
+    api?.maximize?.();
+    reveal();
+  };
+
+  return (
+    <>
+      <div className="support-hover-zone" onMouseEnter={reveal} onTouchStart={reveal} aria-hidden="true" />
+      <button
+        type="button"
+        className={`support-launcher ${visible ? 'is-visible' : 'is-hidden'}`}
+        onClick={open}
+        onMouseEnter={reveal}
+        onFocus={reveal}
+        aria-label="Chat with Flyero support"
+      >
+        <MessageCircle size={19} />
+        <span className="support-launcher-label">Chat</span>
+      </button>
+    </>
+  );
+}

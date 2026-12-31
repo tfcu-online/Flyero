@@ -265,3 +265,87 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .section-heading p { font-size: 17px; }
   .deal-location h3 { font-size: 28px; }
 }
+
+/* Active item in the header drawer */
+.main-nav button.is-active, .main-nav a.is-active { color: #ff3b3b; }
+@media (max-width: 760px) {
+  .main-nav button.is-active, .main-nav a.is-active { background: rgba(255, 59, 59, .09); border-radius: 10px; padding-left: 10px; }
+}
+
+/* Compact support launcher that tucks away while idle */
+.support-hover-zone { position: fixed; right: 0; bottom: 0; width: 140px; height: 140px; z-index: 39; }
+.support-launcher { position: fixed; right: 14px; bottom: 16px; z-index: 40; display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 44px; width: 44px; padding: 0; overflow: hidden; border: 0; border-radius: 50%; background: #ff3b3b; color: #fff; font-size: 13px; font-weight: 700; box-shadow: 0 10px 24px rgba(255, 59, 59, .32); transition: width .22s ease, opacity .25s ease, transform .25s ease, background .2s ease; }
+.support-launcher:hover { width: 96px; border-radius: 999px; background: #e62f2f; }
+.support-launcher-label { max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap; transition: max-width .22s ease, opacity .2s ease; }
+.support-launcher:hover .support-launcher-label { max-width: 56px; opacity: 1; }
+.support-launcher.is-hidden { opacity: 0; transform: translateY(16px) scale(.9); pointer-events: none; }
+@media (max-width: 760px) { .support-launcher { right: 12px; bottom: 14px; } .support-hover-zone { width: 160px; height: 160px; } }
+
+/* Two-factor gate */
+.admin-gate { min-height: 100vh; display: grid; place-items: center; padding: 64px 20px; background: radial-gradient(circle at 80% 0%, rgba(84, 56, 160, .35), transparent 45%), #05081c; }
+.gate-card { width: min(540px, 100%); background: #0a1226; border: 1px solid rgba(160, 180, 220, .16); border-radius: 24px; padding: 32px; }
+.gate-icon { width: 54px; height: 54px; border-radius: 16px; display: grid; place-items: center; background: rgba(255, 59, 59, .12); color: #ff3b3b; margin-bottom: 16px; }
+.gate-card h1 { font-size: 34px; margin: 14px 0 12px; letter-spacing: -.03em; }
+.gate-copy { color: #a9b4cc; font-size: 15px; line-height: 1.6; margin: 0 0 22px; }
+.gate-enrol { display: flex; gap: 18px; align-items: center; background: rgba(255, 255, 255, .03); border: 1px solid rgba(160, 180, 220, .14); border-radius: 18px; padding: 16px; margin-bottom: 20px; flex-wrap: wrap; }
+.qr-box { width: 132px; height: 132px; background: #fff; border-radius: 12px; display: grid; place-items: center; flex: none; }
+.qr-box img { width: 118px; height: 118px; display: block; }
+.qr-loading { color: #0a1226; font-size: 12px; font-weight: 700; }
+.gate-secret { display: grid; gap: 7px; font-size: 12px; color: #9aa6c0; flex: 1 1 180px; }
+.gate-secret span { display: inline-flex; align-items: center; gap: 6px; text-transform: uppercase; letter-spacing: 1.4px; font-weight: 700; }
+.gate-secret code { font-size: 13px; color: #fff; background: rgba(255, 255, 255, .06); padding: 8px 10px; border-radius: 8px; word-break: break-all; letter-spacing: 1px; }
+.gate-secret small { display: inline-flex; gap: 6px; align-items: center; color: #8794ad; }
+.gate-form { display: grid; gap: 14px; }
+.gate-form label { display: grid; gap: 8px; font-size: 12px; letter-spacing: 1.2px; text-transform: uppercase; color: #9aa6c0; font-weight: 700; }
+.gate-form input { height: 58px; text-align: center; font-size: 26px; letter-spacing: 12px; background: #0d1a38; border: 1px solid #24365c; border-radius: 14px; color: #fff; padding-left: 12px; }
+.gate-card .account-switch { margin-top: 16px; }
+
+/* Admin team + security (light surfaces to match the console) */
+.team-invite { background: #f7f8fc; border: 1px solid rgba(18, 28, 56, .1); border-radius: 18px; padding: 18px; margin-bottom: 20px; display: grid; gap: 16px; }
+.team-invite-lookup { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
+.team-invite-lookup label { flex: 1 1 260px; display: grid; gap: 7px; font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: #5b6784; font-weight: 700; }
+.team-invite-lookup input, .team-invite-details select, .security-card input { height: 46px; background: #fff; border: 1px solid rgba(18, 28, 56, .16); border-radius: 12px; color: #101a34; padding: 0 14px; font-size: 14px; }
+.team-invite-details { display: grid; gap: 14px; }
+.team-invite-details p { display: flex; align-items: center; gap: 8px; margin: 0; color: #26324f; font-size: 14px; }
+.team-invite-details > label { display: grid; gap: 7px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; color: #5b6784; font-weight: 700; max-width: 340px; }
+.perm-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 10px; }
+.perm-chip { display: grid; gap: 3px; padding: 12px 14px; border: 1px solid rgba(18, 28, 56, .14); border-radius: 12px; background: #fff; cursor: pointer; transition: border-color .18s ease, box-shadow .18s ease; }
+.perm-chip input { display: none; }
+.perm-chip span { font-size: 13px; font-weight: 700; color: #101a34; }
+.perm-chip small { color: #6b7690; font-size: 11px; line-height: 1.4; }
+.perm-chip.is-on { border-color: #ff3b3b; box-shadow: inset 0 0 0 1px rgba(255, 59, 59, .35); background: #fff6f6; }
+.perm-chip.is-on span { color: #d92b2b; }
+.team-list { display: grid; gap: 12px; margin-top: 18px; }
+.team-card { display: flex; gap: 14px; align-items: center; padding: 14px 16px; border: 1px solid rgba(18, 28, 56, .1); border-radius: 16px; background: #fff; flex-wrap: wrap; }
+.team-card.is-off { opacity: .6; }
+.team-card-main { display: grid; gap: 2px; flex: 1 1 220px; }
+.team-card-main strong { font-size: 15px; color: #101a34; }
+.team-card-main small { color: #6b7690; font-size: 12px; }
+.team-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.team-chips b, .team-chips i { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-style: normal; letter-spacing: .6px; text-transform: uppercase; padding: 4px 8px; border-radius: 999px; border: 1px solid rgba(18, 28, 56, .14); color: #4a5675; }
+.team-chips .role-super { color: #d92b2b; border-color: rgba(255, 59, 59, .38); background: #fff1f1; }
+.team-chips .role-sub { color: #2b4f9e; border-color: rgba(43, 79, 158, .28); background: #f1f5ff; }
+.team-card-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.team-card-actions select { height: 38px; border-radius: 10px; background: #fff; border: 1px solid rgba(18, 28, 56, .16); color: #101a34; padding: 0 10px; font-size: 12px; }
+.team-owner { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #7b869c; }
+.icon-button { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: #fff; border: 1px solid rgba(18, 28, 56, .16); color: #101a34; }
+.icon-button.danger { color: #d92b2b; }
+.security-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 16px; }
+.security-card { display: grid; gap: 12px; align-content: start; padding: 20px; border-radius: 16px; background: #fff; border: 1px solid rgba(18, 28, 56, .1); }
+.security-card h3 { display: flex; align-items: center; gap: 8px; font-size: 15px; margin: 0; letter-spacing: -.01em; color: #101a34; }
+.security-card p { color: #5b6784; font-size: 13px; line-height: 1.55; margin: 0; }
+.security-card label { display: grid; gap: 7px; font-size: 11px; text-transform: uppercase; letter-spacing: 1.2px; color: #5b6784; font-weight: 700; }
+.form-success { display: flex; align-items: center; gap: 8px; background: #eaf7f1; border: 1px solid rgba(28, 138, 104, .3); color: #16735a; padding: 12px 14px; border-radius: 12px; font-size: 13px; margin-bottom: 14px; }
+.status-chip { display: inline-flex; align-self: start; font-size: 11px; font-weight: 700; letter-spacing: 1px; text-transform: uppercase; padding: 6px 10px; border-radius: 999px; }
+.status-chip.on { background: #eaf7f1; color: #16735a; }
+.status-chip.off { background: #fdecec; color: #c02b2b; }
+@media (max-width: 760px) {
+  .gate-card { padding: 24px 20px; }
+  .gate-card h1 { font-size: 28px; }
+  .gate-form input { font-size: 22px; letter-spacing: 8px; }
+  .team-card { align-items: flex-start; }
+}
+
+/* Ghost buttons on the light console background */
+.admin-page .ghost-button { border-color: rgba(18, 28, 56, .18); color: #101a34; background: #fff; }
+.admin-page .ghost-button:hover { background: #f4f6fb; border-color: rgba(18, 28, 56, .3); }

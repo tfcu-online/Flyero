@@ -2,7 +2,9 @@ import { TAWK_PROPERTY_ID, TAWK_WIDGET_ID } from '@/config';
 
 type TawkApi = {
   maximize?: () => void;
+  minimize?: () => void;
   showWidget?: () => void;
+  hideWidget?: () => void;
 };
 
 declare global {
