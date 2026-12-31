@@ -4,6 +4,7 @@ import App from './App.tsx';
 import VerifyPage from './components/VerifyPage.tsx';
 import PolicyPage from './components/PolicyPage.tsx';
 import { isSupabaseConfigured } from './lib/supabase';
+import { loadTawkChat } from './lib/tawk';
 import './index.css';
 
 const missingConfigNotice = (
@@ -41,4 +42,6 @@ function Root() {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>{isSupabaseConfigured ? <Root /> : missingConfigNotice}</StrictMode>
 );
+
+loadTawkChat();
 

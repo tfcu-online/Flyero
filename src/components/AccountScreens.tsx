@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { ArrowRight, Bell, Check, Clock3, LogIn, Mail, Plane, RefreshCw, ShieldCheck, UserPlus } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
+import { hasSupportChat, openSupportChat } from '@/lib/tawk';
 
 type AccountBooking = { id: string; booking_reference: string; passenger_name: string; passenger_email: string; travel_date: string; total_amount: number; status: string; checkin_status?: string; seat_number?: string | null; flights?: { origin_city: string; destination_city: string; airline: string } | null };
 
@@ -11,7 +12,6 @@ export function AuthScreen({ mode, onModeChange, onBack, onSuccess }: { mode: Au
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [forgotMode, setForgotMode] = useState(false);
-  const [resetSent, setResetSent] = useState(false);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -21,39 +21,104 @@ export function AuthScreen({ mode, onModeChange, onBack, onSuccess }: { mode: Au
     const email = String(form.get('email')).trim();
     const password = String(form.get('password'));
 
-    if (forgotMode) {
-      const { error: resetError } = await supabase.auth.resetPasswordForEmail(email);
-      setBusy(false);
-      if (resetError) { setError(resetError.message); return; }
-      setResetSent(true);
-      return;
-    }
-
     if (mode === 'signin') {
       const { data, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
       setBusy(false);
-      if (signInError) { setError(signInError.message); return; }
-      if (data.user) { onSuccess(data.user); return; }
-      setError('Sign in failed. Please try again.');
-    } else {
-      const { data, error: signUpError } = await supabase.auth.signUp({ email, password });
-      setBusy(false);
-      if (signUpError) { setError(signUpError.message); return; }
-      if (data.session && data.user) { onSuccess(data.user); return; }
-      if (data.user && !data.session) {
-        setError('Account created. Please check your email to confirm, then sign in.');
-        setTimeout(() => onModeChange('signin'), 100);
+      if (signInError) {
+        const message = signInError.message.toLowerCase();
+        setError(message.includes('invalid') || message.includes('credentials')
+          ? 'That email and password do not match an account. Check both and try again, or contact support to have your password reset.'
+          : signInError.message);
         return;
       }
-      setError('Sign up failed. Please try again.');
+      if (data.user) { onSuccess(data.user); return; }
+      setError('Sign in failed. Please try again.');
+      return;
     }
+
+    const { data, error: signUpError } = await supabase.auth.signUp({ email, password });
+    if (signUpError) {
+      setBusy(false);
+      const message = signUpError.message.toLowerCase();
+      setError(message.includes('already')
+        ? 'An account already exists for that email. Sign in with the same email and password instead.'
+        : signUpError.message);
+      return;
+    }
+    if (data.session && data.user) { setBusy(false); onSuccess(data.user); return; }
+
+    const { data: signedIn } = await supabase.auth.signInWithPassword({ email, password });
+    setBusy(false);
+    if (signedIn?.user) { onSuccess(signedIn.user); return; }
+    setError('Account created, but we could not sign you in automatically. Sign in with the same email and password.');
   };
 
-  if (forgotMode && resetSent) {
-    return <main className="account-page"><button className="back-link" onClick={onBack}>← Back to explore</button><div className="account-layout"><section><div className="eyebrow coral"><span /> Password reset</div><h1>Check your<br />inbox.</h1><p>We've sent a password reset link to your email. Click the link in the email to set a new password.</p></section><div className="account-card"><div className="account-icon"><Mail /></div><h2>Reset link sent</h2><p>Follow the link in your email to choose a new password.</p><button className="primary-button" onClick={() => { setForgotMode(false); setResetSent(false); onModeChange('signin'); }}><ArrowRight size={17} /> Back to sign in</button></div></div></main>;
+  if (forgotMode) {
+    return (
+      <main className="account-page">
+        <button className="back-link" onClick={onBack}>← Back to explore</button>
+        <div className="account-layout">
+          <section>
+            <div className="eyebrow coral"><span /> Password help</div>
+            <h1>Password resets<br />go through support.</h1>
+            <p>Send us the email address on your account and our team will reset the password for you.</p>
+            <div className="account-benefits">
+              <span><ShieldCheck size={17} /> Verified against your booking history</span>
+              <span><Clock3 size={17} /> Usually handled within one working day</span>
+            </div>
+          </section>
+          <div className="account-card">
+            <div className="account-icon"><Mail /></div>
+            <h2>Contact support</h2>
+            <p>Email us from the address you signed up with. Do not send your password.</p>
+            {hasSupportChat && (
+              <button className="primary-button" type="button" onClick={() => openSupportChat()}>
+                Start live chat
+              </button>
+            )}
+            <a className="outline-button" href="mailto:support@flyero365.com?subject=Password%20reset%20request">Email support</a>
+            <p className="account-support">support@flyero365.com</p>
+            <button type="button" className="account-switch" onClick={() => setForgotMode(false)}>Back to sign in</button>
+          </div>
+        </div>
+      </main>
+    );
   }
 
-  return <main className="account-page"><button className="back-link" onClick={onBack}>← Back to explore</button><div className="account-layout"><section><div className="eyebrow coral"><span /> Your Flyero account</div><h1>{forgotMode ? 'Reset your<br />password.' : mode === 'signin' ? 'Welcome back,<br />traveller.' : 'Start your next<br />journey.'}</h1><p>{forgotMode ? 'Enter your email and we will send you a secure link to reset your password.' : 'Save your trips, check in faster, and keep every boarding pass in one place.'}</p><div className="account-benefits"><span><ShieldCheck size={17} /> Secure booking history</span><span><Plane size={17} /> Upcoming trips at a glance</span><span><Bell size={17} /> Personal price alerts</span></div></section><form className="account-card" onSubmit={submit}><div className="account-icon">{forgotMode ? <Mail /> : mode === 'signin' ? <LogIn /> : <UserPlus />}</div><h2>{forgotMode ? 'Reset password' : mode === 'signin' ? 'Sign in to Flyero' : 'Create your account'}</h2><p>{forgotMode ? 'Enter your registered email address.' : mode === 'signin' ? 'Continue where you left off.' : 'It takes less than a minute.'}</p><label>Email address<input type="email" name="email" placeholder="you@example.com" required /></label>{!forgotMode && <label>Password<input type="password" name="password" placeholder="At least 6 characters" minLength={6} required /></label>}{error && <div className="form-error">{error}</div>}<button className="primary-button" type="submit" disabled={busy}>{busy ? 'Please wait…' : forgotMode ? 'Send reset link' : mode === 'signin' ? 'Sign in' : 'Create account'} <ArrowRight size={17} /></button>{!forgotMode && <button type="button" className="account-switch" onClick={() => setForgotMode(true)}>Forgot password? Reset it here</button>}{!forgotMode && <button type="button" className="account-switch" onClick={() => onModeChange(mode === 'signin' ? 'signup' : 'signin')}>{mode === 'signin' ? 'New to Flyero? Create an account' : 'Already have an account? Sign in'}</button>}{forgotMode && <button type="button" className="account-switch" onClick={() => { setForgotMode(false); setResetSent(false); }}>Back to sign in</button>}</form></div></main>;
+  return (
+    <main className="account-page">
+      <button className="back-link" onClick={onBack}>← Back to explore</button>
+      <div className="account-layout">
+        <section>
+          <div className="eyebrow coral"><span /> Your Flyero account</div>
+          <h1>
+            {mode === 'signin' ? <>Welcome back,<br />traveller.</> : <>Start your next<br />journey.</>}
+          </h1>
+          <p>Save your trips, check in faster, and keep every boarding pass in one place.</p>
+          <div className="account-benefits">
+            <span><ShieldCheck size={17} /> Secure booking history</span>
+            <span><Plane size={17} /> Upcoming trips at a glance</span>
+            <span><Bell size={17} /> Personal price alerts</span>
+          </div>
+        </section>
+        <form className="account-card" onSubmit={submit}>
+          <div className="account-icon">{mode === 'signin' ? <LogIn /> : <UserPlus />}</div>
+          <h2>{mode === 'signin' ? 'Sign in to Flyero' : 'Create your account'}</h2>
+          <p>{mode === 'signin' ? 'Use the email and password you signed up with.' : 'Create it once, then sign in with the same email and password.'}</p>
+          <label>Email address<input type="email" name="email" placeholder="you@example.com" autoComplete="email" required /></label>
+          <label>Password<input type="password" name="password" placeholder="At least 6 characters" minLength={6} autoComplete={mode === 'signin' ? 'current-password' : 'new-password'} required /></label>
+          {error && <div className="form-error">{error}</div>}
+          <button className="primary-button" type="submit" disabled={busy}>
+            {busy ? 'Please wait…' : mode === 'signin' ? 'Sign in' : 'Create account'} <ArrowRight size={17} />
+          </button>
+          <button type="button" className="account-switch" onClick={() => setForgotMode(true)}>Forgot password? Contact support</button>
+          <button type="button" className="account-switch" onClick={() => onModeChange(mode === 'signin' ? 'signup' : 'signin')}>
+            {mode === 'signin' ? 'New to Flyero? Create an account' : 'Already have an account? Sign in'}
+          </button>
+        </form>
+      </div>
+    </main>
+  );
 }
 
 export function TripsScreen({ user, bookings, onBack, onCheckIn, onSignOut }: { user: User; bookings: AccountBooking[]; onBack: () => void; onCheckIn: () => void; onSignOut: () => void }) { const upcoming = bookings.filter((booking) => booking.travel_date >= new Date().toISOString().slice(0, 10)); return <main className="trips-page"><div className="trips-header"><div><button className="back-link" onClick={onBack}>← Back to explore</button><div className="eyebrow coral"><span /> My Flyero</div><h1>Your trips,<br />all together.</h1><p>{user.email}</p></div><button className="outline-button" onClick={onSignOut}>Sign out</button></div><div className="trip-tabs"><span className="active">Upcoming trips <b>{upcoming.length}</b></span><span>Past trips <b>{bookings.length - upcoming.length}</b></span></div>{bookings.length === 0 ? <div className="no-trips"><Plane size={30} /><h2>Your next adventure starts here.</h2><p>Search for a flight to see it appear in your trip list.</p><button className="primary-button" onClick={onBack}>Explore flights</button></div> : <div className="trip-list">{bookings.map((booking) => <article className="trip-card" key={booking.id}><div className="trip-route"><span><small>From</small><strong>{booking.flights?.origin_city ?? 'Origin'}</strong></span><ArrowRight size={18} /><span><small>To</small><strong>{booking.flights?.destination_city ?? 'Destination'}</strong></span></div><div className="trip-meta"><span><Clock3 size={15} /> {booking.travel_date}</span><span><strong>{booking.booking_reference}</strong></span><span>{booking.flights?.airline ?? 'Airline'}</span></div><div className="trip-status"><span className={`status-dot ${booking.status}`}>{booking.status}</span>{booking.checkin_status === 'checked_in' ? <span className="checked"><Check size={14} /> Checked in · seat {booking.seat_number}</span> : <button className="outline-button small-button" onClick={onCheckIn}>Check in</button>}</div></article>)}</div>}</main>; }

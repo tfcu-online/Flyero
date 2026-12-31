@@ -61,3 +61,17 @@ wide wordmarks for the airline strip via `AirlineLogo wide`).
 Homepage sections in order: hero + search card, featured deals, airline logo strip, five-step
 process, CTA banner, footer. Desktop keeps the search bar as one row under the hero copy; mobile
 stacks it and turns the nav into a right-hand drawer.
+
+## Accounts, verification and support chat
+
+- `src/components/AccountScreens.tsx` `AuthScreen` handles both modes in one component. Sign-up
+  signs the traveller straight in (email confirmation is off), so the same email and password work
+  on the sign-in form. A failed sign-in shows a "contact support" message rather than a reset link.
+- `src/components/VerifyPage.tsx` is the `/verify` route: a reference search box plus a QR scanner
+  (`getUserMedia` + `BarcodeDetector`, with a manual-entry fallback when the browser lacks it).
+  Lookups call the `verify_ticket(reference)` RPC.
+- Demo booking `FYTEST01` (Alex Mercer, LHR to JFK, 12 Jan 2027) is seeded in Supabase so the
+  verification flow can be demonstrated.
+- Live chat uses tawk.to. Set `VITE_TAWK_PROPERTY_ID` (and optionally `VITE_TAWK_WIDGET_ID`,
+  default `default`) at build time; `src/lib/tawk.ts` injects the widget and the support screen
+  shows a "Start live chat" button only when the property ID is present.

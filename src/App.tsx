@@ -146,7 +146,7 @@ function App() {
   const startBooking = (flight: Flight) => {
     setSelectedFlight(flight);
     setPendingFlight(flight);
-    setView(currentUser ? 'checkout' : 'auth');
+    currentUser ? setView('checkout') : openAuth();
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -188,10 +188,11 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const openAdmin = () => { if (currentUser?.app_metadata?.role !== 'admin') { setNotice('Admin access requires an approved administrator account.'); setView(currentUser ? 'trips' : 'auth'); return; } setView('admin'); setIsMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
-  const openCheckIn = () => { setView(currentUser ? 'checkin' : 'auth'); setIsMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
-  const openAccount = () => { setView(currentUser ? 'trips' : 'auth'); setIsMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
-  const openAlerts = () => { setView(currentUser ? 'alerts' : 'auth'); setIsMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const openAuth = () => { setAuthMode('signin'); setView('auth'); };
+  const openAdmin = () => { if (currentUser?.app_metadata?.role !== 'admin') { setNotice('Admin access requires an approved administrator account.'); currentUser ? setView('trips') : openAuth(); return; } setView('admin'); setIsMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const openCheckIn = () => { currentUser ? setView('checkin') : openAuth(); setIsMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const openAccount = () => { currentUser ? setView('trips') : openAuth(); setIsMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const openAlerts = () => { currentUser ? setView('alerts') : openAuth(); setIsMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   const completeAuth = (user: User) => { setCurrentUser(user); const isAdmin = user.app_metadata?.role === 'admin'; setView(pendingFlight ? 'checkout' : isAdmin ? 'admin' : 'trips'); window.scrollTo({ top: 0, behavior: 'smooth' }); };
 
   if (isLoading) return <div className="app-shell" />;

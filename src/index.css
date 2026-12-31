@@ -201,3 +201,50 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .date-row .date-field { margin-top: 0; padding: 12px 14px; }
   .search-submit { grid-area: submit; width: auto; margin: 0; padding: 17px 26px; }
 }
+
+/* Mobile CTA: centre the banner in the dark band and pull the footer up */
+@media (max-width: 720px) {
+  .cta-section { padding: 30px 20px; }
+  .cta-banner { margin: 0 auto; width: 100%; }
+}
+
+/* Ticket verification search */
+.verify-search { background: #0b1736; border: 1px solid rgba(255,255,255,.08); border-radius: 18px; padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+.verify-search-head { display: flex; gap: 14px; align-items: flex-start; }
+.verify-search-icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(255,79,84,.14); color: #ff8a8d; flex: none; }
+.verify-search-head h1 { font-size: 1.35rem; margin: 0 0 4px; }
+.verify-search-head p { margin: 0; color: #9fb0d6; font-size: .92rem; line-height: 1.5; }
+.verify-search-row { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: end; }
+.verify-search-row label { display: flex; flex-direction: column; gap: 6px; font-size: .72rem; letter-spacing: .1em; text-transform: uppercase; color: #8fa1c7; }
+.verify-input { display: flex; align-items: center; gap: 10px; background: #081029; border: 1px solid rgba(255,255,255,.12); border-radius: 12px; padding: 0 14px; height: 52px; color: #6f81a8; }
+.verify-input:focus-within { border-color: #ff4f54; }
+.verify-input input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: #fff; font: 700 16px 'Manrope'; letter-spacing: .08em; }
+.verify-submit, .verify-scan-button { height: 52px; white-space: nowrap; }
+.verify-scan-note { margin: 0; color: #ffc9c9; font-size: .85rem; line-height: 1.5; }
+.verify-hint { display: flex; gap: 14px; align-items: flex-start; color: #9fb0d6; }
+.verify-hint p { margin: 0; line-height: 1.6; }
+.verify-status h2 { margin: 0 0 6px; font-size: 1.5rem; }
+@media (max-width: 720px) {
+  .verify-search-row { grid-template-columns: 1fr 1fr; }
+  .verify-search-row label { grid-column: 1 / -1; }
+}
+
+/* QR scanner sheet */
+.scan-overlay { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: 20px; background: rgba(4,8,20,.88); backdrop-filter: blur(6px); }
+.scan-panel { width: min(420px, 100%); background: #0b1736; border: 1px solid rgba(255,255,255,.12); border-radius: 22px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+.scan-head { display: flex; align-items: center; justify-content: space-between; font-weight: 800; }
+.scan-head button { width: 34px; height: 34px; border: 0; border-radius: 10px; background: rgba(255,255,255,.08); color: #fff; display: grid; place-items: center; }
+.scan-frame { position: relative; aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: #000; }
+.scan-frame video { width: 100%; height: 100%; object-fit: cover; }
+.scan-corners { position: absolute; inset: 16%; border: 2px solid rgba(255,255,255,.7); border-radius: 14px; box-shadow: 0 0 0 999px rgba(0,0,0,.35); }
+.scan-panel p { margin: 0; color: #9fb0d6; font-size: .88rem; text-align: center; line-height: 1.5; }
+
+.account-support { margin: 0; color: #9fb0d6; font-size: .85rem; text-align: center; }
+
+@layer base {
+  .verify-search-copy { display: block; }
+  .verify-search-copy h1 { display: block; font-size: 1.3rem; line-height: 1.35; letter-spacing: -.01em; margin: 0; max-width: none; }
+  .verify-search-copy p { display: block; margin: 6px 0 0; color: #9fb0d6; font-size: .92rem; line-height: 1.5; }
+}
+.verify-scan-button { background: rgba(255,255,255,.06); color: #f7f9ff; border-color: rgba(255,255,255,.16); }
+.verify-scan-button:hover { background: rgba(255,255,255,.12); }
