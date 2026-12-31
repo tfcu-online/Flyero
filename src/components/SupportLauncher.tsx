@@ -2,15 +2,18 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { MessageCircle } from 'lucide-react';
 import { hasSupportChat } from '@/lib/tawk';
 
-const IDLE_MS = 6000;
+const IDLE_MS = 5000;
 
 export function SupportLauncher() {
-  const [visible, setVisible] = useState(true);
+  const [visible, setVisible] = useState(false);
   const hideTimer = useRef<number | undefined>(undefined);
+  const hovering = useRef(false);
 
   const scheduleHide = useCallback(() => {
     window.clearTimeout(hideTimer.current);
-    hideTimer.current = window.setTimeout(() => setVisible(false), IDLE_MS);
+    hideTimer.current = window.setTimeout(() => {
+      if (!hovering.current) setVisible(false);
+    }, IDLE_MS);
   }, []);
 
   const reveal = useCallback(() => {
@@ -36,14 +39,13 @@ export function SupportLauncher() {
 
   useEffect(() => {
     if (!hasSupportChat) return;
-    scheduleHide();
     const onScroll = () => reveal();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
       window.removeEventListener('scroll', onScroll);
       window.clearTimeout(hideTimer.current);
     };
-  }, [reveal, scheduleHide]);
+  }, [reveal]);
 
   if (!hasSupportChat) return null;
 
@@ -61,7 +63,14 @@ export function SupportLauncher() {
         type="button"
         className={`support-launcher ${visible ? 'is-visible' : 'is-hidden'}`}
         onClick={open}
-        onMouseEnter={reveal}
+        onMouseEnter={() => {
+          hovering.current = true;
+          reveal();
+        }}
+        onMouseLeave={() => {
+          hovering.current = false;
+          scheduleHide();
+        }}
         onFocus={reveal}
         aria-label="Chat with Flyero support"
       >
