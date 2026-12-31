@@ -75,3 +75,11 @@ stacks it and turns the nav into a right-hand drawer.
 - Live chat uses tawk.to. Set `VITE_TAWK_PROPERTY_ID` (and optionally `VITE_TAWK_WIDGET_ID`,
   default `default`) at build time; `src/lib/tawk.ts` injects the widget and the support screen
   shows a "Start live chat" button only when the property ID is present.
+
+## Visual language
+
+The owner's approved reference is a bold, high-contrast take on the homepage: heavy display
+weight on headings, generous body copy, one accent red (`#ff3b3b`) and deep navy surfaces. Hero
+heading is weight 800 and clamps to 88px on desktop; on phones it is fixed at 48px so
+"Where are you / flying next?" keeps its two-line wrap at 390px wide. Deal photos are requested
+from Pexels at 1400px so they stay sharp on retina screens.
