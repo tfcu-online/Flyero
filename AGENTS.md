@@ -46,3 +46,18 @@ Workers Builds.
 
 - The main JS chunk is about 970 kB minified; code splitting is the obvious next win.
 - No payment provider is wired up (Stripe was suggested), no interactive seat map, no help centre.
+
+## Homepage design source
+
+The approved UI lives in `Flight-Ticket-Simulator-files.zip` at the repo root. It holds full-page
+screenshots (light and dark variants of the same design) plus `generated-image-1794155954159.png`,
+the Flyero "F" mark. That mark is cropped to `public/flyero-mark.png` (plus favicon and
+apple-touch-icon variants) and used in the header, footer and `<head>`.
+
+There are no standalone destination photos in the zip, so deal-card imagery comes from Pexels URLs
+in `src/lib/routes.ts` and airline logos from `pics.avs.io` (`200/200` for small badges, `240/90`
+wide wordmarks for the airline strip via `AirlineLogo wide`).
+
+Homepage sections in order: hero + search card, featured deals, airline logo strip, five-step
+process, CTA banner, footer. Desktop keeps the search bar as one row under the hero copy; mobile
+stacks it and turns the nav into a right-hand drawer.
