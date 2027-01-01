@@ -85,6 +85,11 @@ heading is weight 800 and clamps to 88px on desktop; on phones it is fixed at 48
 "Where are you / flying next?" keeps its two-line wrap at 390px wide. Deal photos are requested
 from Pexels at 1400px so they stay sharp on retina screens.
 
+Headings track at `-0.018em` with `line-height: 1.14` (page heroes `-0.02em` / `1.08`, section
+headings `-0.015em` / `1.2`). The Bolt export shipped `-2.7px` and `-2px` tracking, which crushes
+letters together on phones and makes wrapped lines touch; keep tracking in `em` so it scales with
+the font size.
+
 ## Admin console
 
 - `/manage` opens `AdminConsole` in `src/App.tsx`. Access is decided by `src/lib/admin.ts`
