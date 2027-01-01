@@ -242,7 +242,12 @@ route distance. Credits live in `profiles.mileage_credits`; bookings record `pay
 flights whose seat count was under 18. Until it runs, reads fall back to zero and the booking insert
 retries without the new columns.
 
-Checkout payment groups are Crypto (Fastest), Payment Apps (Fast) and Bank & Cards (1 – 3 Days). Nothing
+Checkout payment groups are Crypto (Fastest), Payment Apps (Fast), Gift Cards (Under 2 min) and
+Bank & Cards (1 – 3 Days). Gift cards cover Flyero, Razer Gold, Steam, Apple and Visa as e-codes or
+physical cards: the traveller uploads a card photo and an optional receipt (`payment_proof` and
+`payment_receipt` file fields) and types the code, which lands in `payment_txid`. `submitBooking`
+uploads both images to the private `payment-proofs` bucket and stores the paths comma separated in
+`bookings.payment_proof_path`; the admin verify panel signs short lived URLs for them. Nothing
 is selected by default, only one group opens at a time, and the wallet QR appears only after a specific
 crypto method is picked. The cabin map is twenty rows of six with seats taken deterministically from the
 flight's `seats_left`, so a flight advertising 34 seats left shows 34 selectable seats.

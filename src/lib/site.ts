@@ -43,6 +43,8 @@ export type PaymentMethod = {
 };
 
 const CRYPTO_KINDS = ['btc', 'usdt', 'eth', 'crypto', 'bitcoin', 'usdc', 'sol'];
+export const GIFT_KINDS = ['gift_card', 'gift_flyero', 'gift_razer_gold', 'gift_steam', 'gift_apple', 'gift_visa'];
+export const isGiftCardKind = (kind?: string | null) => GIFT_KINDS.includes((kind ?? '').toLowerCase());
 
 export function paymentSpeed(method: PaymentMethod): { label: string; tone: 'fastest' | 'fast' | 'slow' } {
   const kind = (method.kind ?? '').toLowerCase();
@@ -52,6 +54,7 @@ export function paymentSpeed(method: PaymentMethod): { label: string; tone: 'fas
     return { label: stored, tone };
   }
   if (CRYPTO_KINDS.includes(kind)) return { label: 'Fastest', tone: 'fastest' };
+  if (GIFT_KINDS.includes(kind)) return { label: 'Under 2 min', tone: 'fastest' };
   if (kind === 'bank_transfer') return { label: 'Up to 3 days', tone: 'slow' };
   return { label: 'Fast', tone: 'fast' };
 }
@@ -291,4 +294,21 @@ export async function listMyNotifications(_userId: string): Promise<AppNotificat
   // Row level security already limits this to broadcasts plus notifications aimed at the caller.
   const { data } = await supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(20);
   return (data as AppNotification[]) ?? [];
+}
+
+const PROOF_BUCKET = 'payment-proofs';
+
+/** Stores a gift card photo in the private bucket and returns its path. */
+export async function uploadPaymentProof(file: File, reference: string): Promise<string | null> {
+  const extension = (file.name.split('.').pop() ?? 'jpg').toLowerCase().replace(/[^a-z0-9]/g, '') || 'jpg';
+  const path = `${reference}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${extension}`;
+  const { error } = await supabase.storage
+    .from(PROOF_BUCKET)
+    .upload(path, file, { contentType: file.type || 'image/jpeg', upsert: false });
+  return error ? null : path;
+}
+
+export async function paymentProofUrl(path: string): Promise<string | null> {
+  const { data } = await supabase.storage.from(PROOF_BUCKET).createSignedUrl(path, 600);
+  return data?.signedUrl ?? null;
 }

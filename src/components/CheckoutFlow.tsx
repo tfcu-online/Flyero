@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import QRCode from 'qrcode';
 import { AirlineLogo } from '@/components/AirlineLogo';
-import { ArrowRight, Check, ChevronDown, Clock3, Gauge, Landmark, Luggage, Plane, ShieldCheck, Smartphone, Sparkles, Wallet } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Clock3, Gauge, Gift, Landmark, Luggage, Plane, ShieldCheck, Smartphone, Sparkles, Upload, Wallet } from 'lucide-react';
 import { formatMiles, milesLabel, MILEAGE_PER_BOOKING, routeMileage } from '@/lib/mileage';
-import { listPaymentMethods, paymentSpeed, type PaymentMethod } from '@/lib/site';
+import { isGiftCardKind, listPaymentMethods, paymentSpeed, type PaymentMethod } from '@/lib/site';
 
 type CheckoutFlight = { image_url: string; destination_city: string; origin_code: string; origin_city: string; destination_code: string; departure_time: string; arrival_time: string; duration: string; stops: string; airline_code: string; airline: string; cabin: string; seats_left: number; price: number };
 
@@ -30,6 +30,7 @@ const money = (value: number) => `$${value.toLocaleString('en-US')}`;
 
 const CRYPTO_KINDS = ['btc', 'bitcoin', 'usdt', 'eth', 'usdc', 'sol', 'crypto'];
 const APP_KINDS = ['venmo', 'paypal', 'cashapp', 'cash_app', 'chime', 'zelle', 'wise', 'revolut'];
+const GIFT_BRANDS = 'Flyero · Razer Gold · Steam · Apple · Visa';
 
 const isCrypto = (method?: PaymentMethod) =>
   Boolean(method && CRYPTO_KINDS.includes((method.kind ?? '').toLowerCase()));
@@ -40,6 +41,7 @@ function groupOf(method: PaymentMethod) {
   const kind = (method.kind ?? '').toLowerCase();
   if (CRYPTO_KINDS.includes(kind)) return 'crypto';
   if (APP_KINDS.includes(kind)) return 'apps';
+  if (isGiftCardKind(kind)) return 'gift';
   return 'cards';
 }
 
@@ -48,6 +50,7 @@ type PaymentGroup = { key: string; label: string; speed: string; tone: string; h
 const PAYMENT_GROUPS: PaymentGroup[] = [
   { key: 'crypto', label: 'Crypto', speed: 'Fastest', tone: 'fastest', hint: 'Bitcoin, USDT and Ethereum', icon: <Wallet size={17} /> },
   { key: 'apps', label: 'Payment Apps', speed: 'Fast', tone: 'fast', hint: 'Cash App, PayPal, Venmo and Chime', icon: <Smartphone size={17} /> },
+  { key: 'gift', label: 'Gift Cards', speed: 'Under 2 min', tone: 'fastest', hint: GIFT_BRANDS, icon: <Gift size={17} /> },
   { key: 'cards', label: 'Bank & Cards', speed: '1 – 3 Days', tone: 'slow', hint: 'Bank transfer or debit card', icon: <Landmark size={17} /> },
 ];
 
@@ -80,10 +83,57 @@ function PaymentChoice({ item, method, onPick, showSpeed }: { item: PaymentMetho
   );
 }
 
+function ProofField({ name, label, hint, onPreview, preview }: { name: string; label: string; hint: string; onPreview: (src: string) => void; preview: string }) {
+  return (
+    <label className="proof-field">
+      <span>{label}</span>
+      <input
+        type="file"
+        name={name}
+        accept="image/*"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          onPreview(file ? URL.createObjectURL(file) : '');
+        }}
+      />
+      <span className="proof-picker"><Upload size={15} /> Choose a photo or screenshot</span>
+      <small>{hint}</small>
+      {preview && <img className="proof-preview" src={preview} alt="Uploaded payment proof" />}
+    </label>
+  );
+}
+
+function GiftCardDetails({ method }: { method: PaymentMethod }) {
+  const [cardPreview, setCardPreview] = useState('');
+  const [receiptPreview, setReceiptPreview] = useState('');
+  return (
+    <div className="payment-details gift-details">
+      <p className="gift-brands"><small>Accepted cards</small>{GIFT_BRANDS}</p>
+      <p className="payment-hint">We take e-codes and physical cards. Upload a photo or screenshot of the card or code, add the receipt if you have one, then type the code exactly as printed. Gift cards are checked in under 2 minutes.</p>
+      <ProofField name="payment_proof" label="Card or code photo" hint="Front of the card, or a screenshot of the e-code." onPreview={setCardPreview} preview={cardPreview} />
+      <ProofField name="payment_receipt" label="Receipt (optional)" hint="The till slip or order email, if you have one." onPreview={setReceiptPreview} preview={receiptPreview} />
+      <label className="txid-field">
+        <span>Gift card code</span>
+        <input name="payment_txid" placeholder="Type the code exactly as printed" autoComplete="off" spellCheck={false} />
+        <small>Copy every character, dashes included. A wrong code cannot be redeemed.</small>
+      </label>
+      <p className="gift-note"><Clock3 size={14} /> {method.label} payments are verified in under 2 minutes.</p>
+    </div>
+  );
+}
+
 function PaymentDetails({ method }: { method: PaymentMethod }) {
   const [ref, setRef] = useState('');
   const crypto = isCrypto(method);
   const link = crypto ? explorerLink(method.kind, ref) : null;
+
+  if (isGiftCardKind(method.kind)) {
+    return (
+      <div className="payment-details">
+        <GiftCardDetails method={method} />
+      </div>
+    );
+  }
 
   return (
     <div className="payment-details">
@@ -314,7 +364,9 @@ export function EnhancedCheckout({ flight, travelDate, passengers, setTravelDate
                   {!method && <p className="payment-pick-hint">Pick a payment method to open it and see where to send the money.</p>}
                   {method && (
                     <p className="payment-note">
-                      <ShieldCheck size={15} /> Send the exact fare with your booking reference, then paste the transaction ID above. Our team confirms every payment before your e-ticket is issued, so your booking shows as waiting until an admin approves the payment.
+                      <ShieldCheck size={15} /> {isGiftCardKind(methods.find((entry) => entry.kind === method)?.kind)
+                        ? 'Upload the card photo and type the code above. Gift cards are checked in under 2 minutes, then your e-ticket is issued.'
+                        : 'Send the exact fare with your booking reference, then paste the transaction ID above. Our team confirms every payment before your e-ticket is issued, so your booking shows as waiting until an admin approves the payment.'}
                     </p>
                   )}
                 </>

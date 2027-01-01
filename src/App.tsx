@@ -16,7 +16,7 @@ import { AdminTravellers } from '@/components/AdminTravellers';
 import { AdminPayments } from '@/components/AdminPayments';
 import { AdminNotifications } from '@/components/AdminNotifications';
 import { NoticeDialog } from '@/components/NoticeDialog';
-import { addMileageByEmail, DEFAULT_SITE, fetchSiteSettings, getMileageCredits, sendBookingEmail, setMileageCredits as saveMileageCredits, type SiteSettings } from '@/lib/site';
+import { addMileageByEmail, DEFAULT_SITE, fetchSiteSettings, getMileageCredits, isGiftCardKind, paymentProofUrl, sendBookingEmail, setMileageCredits as saveMileageCredits, uploadPaymentProof, type SiteSettings } from '@/lib/site';
 import { SupportLauncher } from '@/components/SupportLauncher';
 import ScrollToggle from '@/components/ScrollToggle';
 import { can, fetchAdminProfile, isSuper, type AdminProfile } from '@/lib/admin';
@@ -74,6 +74,7 @@ export type Booking = {
   ticket_number?: string | null;
   payment_method?: string | null;
   payment_txid?: string | null;
+  payment_proof_path?: string | null;
   mileage_used?: number | null;
   mileage_awarded?: boolean | null;
   checked_bags?: number;
@@ -90,6 +91,17 @@ type FlightSource = 'live' | 'isft';
 const money = (value: number) => '$' + value.toLocaleString('en-US');
 const airlineStyle = (code: string) => { const c = airlineColors[code.toUpperCase()] ?? { bg: '#f1f5fc', color: '#0a1530' }; return { background: c.bg, color: c.color }; };
 const liveFlightToFlight = (flight: LiveFlight): Flight => ({ id: flight.id, origin_code: flight.originCode, origin_city: flight.originCode, destination_code: flight.destinationCode, destination_city: flight.destinationCode, destination_country: 'Live provider', airline: flight.airline, airline_code: flight.airlineCode, departure_time: flight.departureTime, arrival_time: flight.arrivalTime, duration: flight.duration, stops: flight.stops, cabin: 'Economy', price: flight.price, original_price: null, seats_left: 22 + ([...flight.id].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) % 58, 7) % 58), image_url: cityImages.london, featured: false, active: true, approved: true });
+const PAYMENT_LABELS: Record<string, string> = {
+  btc: 'Bitcoin', bitcoin: 'Bitcoin', usdt: 'USDT', eth: 'Ethereum', usdc: 'USDC', sol: 'Solana',
+  cashapp: 'Cash App', cash_app: 'Cash App', paypal: 'PayPal', venmo: 'Venmo', chime: 'Chime',
+  bank_transfer: 'Bank transfer', card: 'Card',
+  gift_flyero: 'Flyero gift card', gift_razer_gold: 'Razer Gold', gift_steam: 'Steam', gift_apple: 'Apple', gift_visa: 'Visa',
+};
+const paymentLabel = (kind?: string | null) => {
+  const key = (kind ?? '').toLowerCase();
+  return PAYMENT_LABELS[key] ?? (kind ? kind.replace(/_/g, ' ') : '');
+};
+
 const dateLabel = (value: string) => new Date(`${value}T12:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 
 function App() {
@@ -237,6 +249,14 @@ function App() {
     if (!selectedFlight) return;
     const form = new FormData(event.currentTarget);
     const reference = `FY${Math.random().toString(36).slice(2, 8).toUpperCase()}`;
+    const proofPaths: string[] = [];
+    for (const field of ['payment_proof', 'payment_receipt']) {
+      const file = form.get(field);
+      if (file instanceof File && file.size > 0) {
+        const path = await uploadPaymentProof(file, reference);
+        if (path) proofPaths.push(path);
+      }
+    }
     const flightId = (await ensureFlightForBooking(selectedFlight.origin_city, selectedFlight.destination_city)) ?? selectedFlight.id;
     const booking = {
       flight_id: flightId,
@@ -256,13 +276,14 @@ function App() {
       status: 'pending',
       payment_method: String(form.get('payment_method') ?? ''),
       payment_txid: String(form.get('payment_txid') ?? '').trim() || null,
+      payment_proof_path: proofPaths.join(',') || null,
       mileage_used: Number(form.get('mileage_used') ?? 0),
     };
     const bookingColumns = '*, flights(origin_code, destination_code, origin_city, destination_city, airline, airline_code, departure_time, arrival_time, duration, stops, stopover_cities, image_url)';
     let { data } = await supabase.from('bookings').insert(booking).select(bookingColumns).maybeSingle();
     if (!data) {
       // The mileage and TXID columns arrive with a migration; a booking must still go through before it runs.
-      const fallback = Object.fromEntries(Object.entries(booking).filter(([key]) => key !== 'payment_txid' && key !== 'mileage_used'));
+      const fallback = Object.fromEntries(Object.entries(booking).filter(([key]) => !['payment_txid', 'mileage_used', 'payment_proof_path'].includes(key)));
       ({ data } = await supabase.from('bookings').insert(fallback).select(bookingColumns).maybeSingle());
     }
     if (data) {
@@ -688,8 +709,13 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
                       <span>{booking.passenger_name}</span>
                       <span>{booking.passenger_email}</span>
                       <span>{dateLabel(booking.travel_date)}</span>
-                      {booking.payment_method && <span className="meta-method">{booking.payment_method}</span>}
-                      {booking.payment_txid && <span className="meta-txid">TXID {booking.payment_txid}</span>}
+                      {booking.payment_method && <span className="meta-method">{paymentLabel(booking.payment_method)}</span>}
+                      {booking.payment_txid && (
+                        <span className="meta-txid">
+                          {isGiftCardKind(booking.payment_method) ? 'Code' : 'TXID'} {booking.payment_txid}
+                        </span>
+                      )}
+                      {booking.payment_proof_path && <span className="meta-proof">Photo attached</span>}
                       {Number(booking.mileage_used) > 0 && <span className="meta-mileage">{formatMiles(Number(booking.mileage_used))} redeemed</span>}
                     </span>
                   </div>
@@ -753,6 +779,18 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
                   </div>
                   {cardMenu?.id === booking.id && cardMenu.kind === 'verify' && (
                     <div className="booking-docs booking-verify" onMouseDown={(event) => event.stopPropagation()}>
+                      {(booking.payment_proof_path ?? '').split(',').filter(Boolean).map((path, index) => (
+                        <button
+                          key={path}
+                          className="verify-proof"
+                          onClick={async () => {
+                            const url = await paymentProofUrl(path);
+                            if (url) window.open(url, '_blank', 'noopener');
+                          }}
+                        >
+                          <ImageIcon size={16} /> {index === 0 ? 'Open card photo' : 'Open receipt'}
+                        </button>
+                      ))}
                       <button
                         className="verify-yes"
                         onClick={() => { setCardMenu(null); void updateBooking(booking.id, 'confirmed'); }}
