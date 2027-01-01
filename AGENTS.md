@@ -182,3 +182,35 @@ sets the `requested` flag that lets the window stay open, and `onChatMinimized` 
 
 Policy pages are rendered outside `App` (`src/main.tsx` switches on the path), so anything global such
 as the footer rule, the scroll arrow or the chat launcher has to be mounted in `PolicyPage` too.
+
+## Travel documents
+
+`src/components/TravelDocuments.tsx` builds both PDFs from one function, `buildDocumentHtml`, which
+returns the markup that html2canvas rasterises. The e-ticket is 794 x 1123 px; the boarding pass uses
+the IATA ATB stock size, 203.2 x 82.55 mm, drawn as 768 x 312 px (a 2.46:1 card with rounded corners).
+Both share the same parts, in order: navy photo header with the brand, the yellow verified badge and
+the reference, the red-to-blue gradient rule, a sheet with the faint boarding photo behind the route,
+the passenger strip, the detail grid, and finally the red footer strip whose notice must stay on one
+line between two plane icons. The badge and reference sit on one right-aligned row so they end exactly
+where the QR column ends.
+
+Documents are rendered one at a time: `serialise()` queues them because the CSS is embedded in the
+markup and two documents sharing the DOM would bleed styles into each other.
+
+## Admin console
+
+The console is unlocked for 30 minutes by `src/lib/adminSession.ts` (localStorage, refreshed while the
+console is open) rather than for a single tab, so admins can browse the site and come back. Signing out
+clears the unlock.
+
+Booking cards in the Bookings tab carry three actions: confirm payment, a Download menu (e-ticket and
+boarding pass, PDF or image, plus email) and Modify, which opens the booking editor modal. Document
+actions in the Travellers table are grouped behind the same `ActionMenu`. `AdminSearch` is an icon that
+opens a field on tap, because the old always-visible input overflowed the panel heading on mobile.
+
+## Deploying
+
+`npm run deploy` needs `CLOUDFLARE_API_TOKEN`, which is not present in this workspace. Pushing to
+`main` on `tfcu-online/Flyero` triggers the Cloudflare Workers Build that publishes
+`https://flyero.trustonline.workers.dev`; compare the `assets/index-*.js` hash in `dist/index.html`
+with the live page to confirm the deploy landed.
