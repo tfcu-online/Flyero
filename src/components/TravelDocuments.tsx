@@ -31,13 +31,6 @@ const longDate = (value: string) =>
     year: "numeric",
   });
 
-const shortDate = (value: string) =>
-  new Date(`${value}T12:00:00`).toLocaleDateString("en-US", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-
 const compactDate = (value: string) =>
   new Date(`${value}T12:00:00`).toLocaleDateString("en-US", {
     weekday: "short",
@@ -88,12 +81,13 @@ const ETICKET_WIDTH = 794;
 const ETICKET_HEIGHT = 1123;
 // IATA ATB boarding pass stock is 203.2 x 82.55 mm (8 x 3.25 in) — a 2.46:1 card.
 const BOARDING_WIDTH = 768;
-const BOARDING_HEIGHT = 312;
+const BOARDING_HEIGHT = 476;
 
 const footerNotice =
-  "Arrive 2 hours before departure · Gate closes 30 minutes before boarding";
+  "Arrive at the airport 2 hours before departure · Gate closes 30 minutes before boarding";
 
-const ruleGradient = "linear-gradient(90deg, #ff3b3b 0%, #a13bff 45%, #3b6bff 100%)";
+const ruleGradient =
+  "linear-gradient(90deg, #ff3b3b 0%, #e83f8f 24%, #a13bff 50%, #4a6bff 74%, #6fa8ff 100%)";
 
 const disclaimers = [
   "This is a simulated Flyero booking record. Scan the QR code on this ticket to confirm it is authentic and to view the live itinerary for this booking.",
@@ -175,7 +169,7 @@ export function buildDocumentHtml(
     .flydoc .brand-logo { display: block; border-radius: 5px; background: #ffffff; object-fit: contain; }
     .flydoc .status b { font-weight: 800; letter-spacing: 3px; text-transform: uppercase; }
     /* Padding does the centring so the label keeps equal space above and below. */
-    .flydoc .badge { display: inline-block; font-weight: 800; text-transform: uppercase; color: #0b1736; background: #f4b400; letter-spacing: 1.5px; line-height: 1; text-align: center; }
+    .flydoc .badge { display: inline-block; font-weight: 800; text-transform: uppercase; color: #0b1736; background: #f7b500; border-bottom: 5px solid #c9931a; letter-spacing: 1.5px; line-height: 1; text-align: center; }
     .flydoc .status-light b { color: #16a34a; }
     .flydoc .status-dark b { color: #4ade80; }
     .flydoc .soft { color: #7b88a1; font-style: italic; font-synthesis: style; }
@@ -183,90 +177,114 @@ export function buildDocumentHtml(
     .flydoc .bar .bar-icon { display: block; line-height: 0; flex: none; }
     .flydoc .bar .bar-note { flex: 1 1 auto; min-width: 0; text-align: center; white-space: nowrap; overflow: hidden; color: #ffffff; line-height: 1; align-self: center; }
     .flydoc .bar .bar-logo { width: 16px; height: 16px; border-radius: 4px; background: #ffffff; display: block; flex: none; }
+    /* The sheet layout is shared by both documents; each one only sets the size variables. */
+    .flydoc .sheet { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; position: relative; }
+    .flydoc .sheet:before { content: ''; position: absolute; inset: 0; background-image: url('${esc(boardingPhoto)}'); background-size: cover; background-position: center 42%; opacity: .3; }
+    .flydoc .sheet:after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(250, 251, 255, .68) 0%, rgba(240, 245, 253, .86) 100%); }
+    .flydoc .sheet > * { position: relative; z-index: 1; }
+    .flydoc .body { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: flex-start; gap: var(--sheet-gap, 22px); padding: var(--body-pad, 22px 34px 10px); }
+    .flydoc .top-row { display: grid; grid-template-columns: 1fr var(--qr-col, 226px); gap: var(--qr-gap, 30px); align-items: start; }
+    .flydoc .route { border: 1px solid #e2e8f5; background: rgba(255, 255, 255, .78); padding: var(--route-pad, 22px 24px); }
+    .flydoc .route .ports { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; }
+    .flydoc .route .port b { display: block; font-size: var(--port-size, 26px); font-weight: 800; color: #0b1736; line-height: 1; letter-spacing: -0.6px; }
+    .flydoc .route .port span { display: block; font-size: var(--port-city, 11px); color: #6b7a95; margin-top: 3px; }
+    .flydoc .route .port.right { text-align: right; }
+    .flydoc .route .flightpath { display: block; border-top: 1px solid #c9d4ec; position: relative; }
+    .flydoc .route .flightpath:after { content: ''; position: absolute; right: 0; top: -5px; border-left: 10px solid #ff3b3b; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+    .flydoc .route .times { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: var(--times-gap, 14px); }
+    .flydoc .route .time.right { text-align: right; }
+    .flydoc .route .times small { display: block; font-size: var(--label-size, 9px); letter-spacing: 1.3px; text-transform: uppercase; color: #7b88a1; }
+    .flydoc .route .times b { display: block; font-size: var(--time-size, 30px); font-weight: 800; color: #0b1736; line-height: 1.1; margin-top: 3px; }
+    .flydoc .route .times span { display: block; font-size: var(--date-size, 10px); letter-spacing: 0.6px; color: #4d5b75; margin-top: 2px; }
+    .flydoc .route .meta { display: flex; justify-content: space-between; gap: 10px; margin-top: var(--meta-gap, 14px); padding-top: 12px; border-top: 1px solid #eef2fa; font-size: var(--meta-size, 10px); letter-spacing: 1.1px; text-transform: uppercase; color: #5b6a86; }
+    .flydoc .qr-col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+    .flydoc .qr-col .qr { width: var(--qr-size, 218px); height: var(--qr-size, 218px); }
+    .flydoc .qr-col small { font-size: 8px; letter-spacing: 1px; text-transform: uppercase; color: #7b88a1; text-align: center; }
+    .flydoc .passenger { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: var(--pax-pad, 12px 0 10px); color: #101d3d; border-bottom: 1px solid #e2e8f5; }
+    .flydoc .passenger small { display: block; font-size: var(--label-size, 9px); letter-spacing: 1.6px; text-transform: uppercase; color: #6b7a95; }
+    .flydoc .passenger .name { display: block; margin-top: 4px; font-size: var(--name-size, 31px); font-weight: 800; letter-spacing: -0.5px; color: #0b1736; line-height: 1.15; }
+    .flydoc .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--grid-gap, 18px 20px); margin-top: 2px; }
+    .flydoc .grid div { border-bottom: 1px solid rgba(226, 232, 245, .95); padding-bottom: var(--grid-pad, 8px); }
+    .flydoc .grid small { display: block; font-size: var(--label-size, 9px); letter-spacing: 1.2px; text-transform: uppercase; color: #6b7a95; }
+    .flydoc .grid strong { display: block; font-size: var(--value-size, 14.5px); line-height: 1.4; color: #101d3d; margin-top: 3px; }
   `;
 
   if (isBoarding) {
-    const cells = [
-      ["Flight", booking.booking_reference],
-      ["Date", shortDate(booking.travel_date)],
+    const boardingCells = [
+      ["Reference", booking.booking_reference],
+      ["Date", longDate(booking.travel_date)],
       ["Airline", airline],
-      ["Class", "Economy"],
-      ["Group", `Group ${booking.boarding_group ?? "--"}`],
-      ["Stopovers", stopsCell],
+      ["Cabin", "Economy"],
+      ["Seat", seat],
+      ["Boarding group", booking.boarding_group ? `Group ${booking.boarding_group}` : "--"],
     ]
       .map(
         ([label, value]) =>
-          `<div><small>${esc(label)}</small><strong>${value}</strong></div>`,
+          `<div><small>${esc(label)}</small><strong>${esc(value)}</strong></div>`,
       )
       .join("");
 
     return `<div class="flydoc" xmlns="http://www.w3.org/1999/xhtml">
     <style>
       ${baseCss}
-      /* Boarding pass stock is a rounded card, unlike the square A4 e-ticket. */
-      .flydoc { width: ${BOARDING_WIDTH}px; height: ${BOARDING_HEIGHT}px; border-radius: 18px; }
-      .flydoc .head { border-radius: 18px 18px 0 0; }
-      .flydoc .bar { border-radius: 0 0 18px 18px; }
-      .flydoc .head { display: block; position: relative; background-image: url('${esc(photo)}'); background-size: cover; background-position: center; color: #fff; padding: 12px 22px 11px; }
+      /* Boarding pass stock: the e-ticket sheet on a rounded card, a little taller than before. */
+      .flydoc {
+        width: ${BOARDING_WIDTH}px; height: ${BOARDING_HEIGHT}px; border-radius: 22px;
+        --port-size: 22px; --port-city: 9.5px; --time-size: 24px; --date-size: 9px; --meta-size: 8.5px;
+        --label-size: 7.5px; --value-size: 10.5px; --name-size: 23px; --qr-size: 128px; --qr-col: 140px;
+        --route-pad: 11px 14px; --times-gap: 9px; --meta-gap: 9px; --pax-pad: 8px 0 7px;
+        --grid-gap: 7px 14px; --grid-pad: 4px; --sheet-gap: 9px; --body-pad: 13px 22px 16px; --qr-gap: 20px;
+      }
+      .flydoc .head { border-radius: 22px 22px 0 0; display: block; position: relative; background-image: url('${esc(photo)}'); background-size: cover; background-position: center; color: #fff; padding: 15px 22px 14px; }
       .flydoc .head:before { content: ''; position: absolute; inset: 0; background: linear-gradient(112deg, rgba(6, 16, 44, 0.96) 20%, rgba(9, 26, 74, 0.9) 62%, rgba(12, 40, 110, 0.78)); }
       .flydoc .head > * { position: relative; }
       .flydoc .head-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-      .flydoc .head .brand { font-size: 19px; display: inline-flex; align-items: center; gap: 8px; line-height: 1; }
-      .flydoc .head-right { display: flex; align-items: center; gap: 12px; }
-      .flydoc .head .badge { font-size: 8.5px; padding: 7px 13px; }
-      .flydoc .head .ref { font-size: 11.5px; font-weight: 800; letter-spacing: 1.4px; color: #ffffff; white-space: nowrap; line-height: 1; display: inline-flex; align-items: center; }
-      .flydoc .rule { height: 5px; }
-      .flydoc .body { flex: 1; display: grid; grid-template-columns: 1fr 156px; gap: 16px; padding: 13px 22px 11px; position: relative; }
-      .flydoc .body:before { content: ''; position: absolute; inset: 0; background-image: url('${esc(boardingPhoto)}'); background-size: cover; background-position: center 45%; opacity: .3; }
-      .flydoc .body:after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(250, 251, 255, .74) 0%, rgba(243, 247, 254, .9) 100%); }
-      .flydoc .body > * { position: relative; z-index: 1; }
-      .flydoc .col { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
-      .flydoc .route { display: grid; grid-template-columns: auto 1fr auto; align-items: end; gap: 12px; }
-      .flydoc .route .port b { display: block; font-size: 24px; font-weight: 800; color: #0b1736; line-height: 1; letter-spacing: -0.5px; }
-      .flydoc .route .port span { display: block; font-size: 8.5px; color: #6b7a95; margin-top: 2px; white-space: nowrap; }
-      .flydoc .route .port.right { text-align: right; }
-      .flydoc .route .flightpath { position: relative; border-top: 1px solid #c9d4ec; margin-bottom: 16px; }
-      .flydoc .route .flightpath:after { content: ''; position: absolute; right: 0; top: -5px; border-left: 9px solid #ff3b3b; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; }
-      .flydoc .name { font-size: 17px; font-weight: 800; color: #0b1736; letter-spacing: -0.3px; line-height: 1.2; }
-      .flydoc .name small { display: block; font-size: 7.5px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: #7b88a1; margin-bottom: 2px; }
-      .flydoc .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px 14px; }
-      .flydoc .grid div { border-bottom: 1px solid #e6ecf7; padding-bottom: 5px; }
-      .flydoc .grid small { display: block; font-size: 7px; letter-spacing: 1.1px; text-transform: uppercase; color: #7b88a1; }
-      .flydoc .grid strong { display: block; font-size: 10.5px; line-height: 1.3; color: #101d3d; margin-top: 2px; }
-      .flydoc .status-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 4px; }
-      .flydoc .status b { font-size: 10px; }
-      .flydoc .qr-col { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; border-left: 1px dashed #c9d4ec; padding-left: 14px; }
-      .flydoc .qr-col .qr { width: 118px; height: 118px; }
-      .flydoc .qr-col .seat { font-size: 15px; font-weight: 800; color: #0b1736; letter-spacing: 0.4px; }
-      .flydoc .qr-col small { font-size: 6.5px; letter-spacing: 0.9px; text-transform: uppercase; color: #7b88a1; text-align: center; }
-      .flydoc .bar .bar-note { font-size: 9px; }
+      .flydoc .head .brand { font-size: 21px; display: inline-flex; align-items: center; gap: 8px; line-height: 1; }
+      .flydoc .head-right { display: flex; align-items: center; gap: 13px; }
+      .flydoc .head .badge { font-size: 9px; padding: 7px 14px; }
+      .flydoc .head .ref { font-size: 12px; font-weight: 800; letter-spacing: 1.4px; color: #ffffff; white-space: nowrap; line-height: 1; }
+      .flydoc .head h1 { margin: 13px 0 0; font-size: 30px; line-height: 1; font-weight: 800; letter-spacing: -0.8px; text-transform: uppercase; }
+      .flydoc .rule { height: 6px; }
+      .flydoc .status b { font-size: 10.5px; }
+      .flydoc .bar { border-radius: 0 0 22px 22px; }
+      .flydoc .bar .bar-note { font-size: 9.5px; }
     </style>
     <div class="head">
       <div class="head-top">
-        <span class="brand"><img class="brand-logo" src="${esc(brandMark())}" style="width:18px;height:18px" /><span class="word">Flyero<span class="dot">.</span></span></span>
+        <span class="brand"><img class="brand-logo" src="${esc(brandMark())}" style="width:21px;height:21px" /><span class="word">Flyero<span class="dot">.</span></span></span>
         <span class="head-right"><span class="badge">${esc(badge)}</span><span class="ref">REF ${esc(booking.booking_reference)}</span></span>
       </div>
+      <h1>${esc(title)}</h1>
     </div>
     <div class="rule"></div>
-    <div class="body">
-      <div class="col">
-        <div class="route">
-          <div class="port"><b>${esc(originCode)}</b><span>${esc(departureTime)} departs · ${esc(shortDate(booking.travel_date))}</span></div>
-          <i class="flightpath"></i>
-          <div class="port right"><b>${esc(destinationCode)}</b><span>${esc(arrivalTime)} arrives · ${esc(shortDate(landingDate))}</span></div>
+    <div class="sheet">
+      <div class="body">
+        <div class="top-row">
+          <div class="route">
+            <div class="ports">
+              <div class="port"><b>${esc(originCode)}</b><span>${esc(origin)}</span></div>
+              <i class="flightpath"></i>
+              <div class="port right"><b>${esc(destinationCode)}</b><span>${esc(destination)}</span></div>
+            </div>
+            <div class="times">
+              <div class="time"><small>Departure</small><b>${esc(departureTime)}</b><span>${esc(compactDate(booking.travel_date))}</span></div>
+              <div class="time right"><small>Arrival</small><b>${esc(arrivalTime)}</b><span>${esc(compactDate(landingDate))}</span></div>
+            </div>
+            <div class="meta"><span>Flight time ${esc(booking.flights?.duration ?? "--")}</span><span>${esc(stopsCell)}</span></div>
+          </div>
+          <div class="qr-col">
+            <img class="qr" src="${esc(qrDataUrl)}" />
+            <small>Scan to verify</small>
+          </div>
         </div>
-        <div class="name"><small>Passenger</small>${esc(booking.passenger_name)}</div>
-        <div class="grid">${cells}</div>
-        <div class="status-row">${statusChip("Confirmed", 15, "light")}<span class="soft" style="font-size:8px;letter-spacing:.9px">Boarding closes 30 min before departure</span></div>
-      </div>
-      <div class="qr-col">
-        <img class="qr" src="${esc(qrDataUrl)}" />
-        <small>Seat</small>
-        <span class="seat">${esc(seat)}</span>
-        <small>Scan at the gate</small>
+        <div class="passenger">
+          <div><small>Passenger</small><span class="name">${esc(booking.passenger_name)}</span></div>
+          ${statusChip("Confirmed", 16, "light")}
+        </div>
+        <div class="grid">${boardingCells}</div>
       </div>
     </div>
-    ${footerBar(9.5, 18, 40)}
+    ${footerBar(9.5, 18, 42)}
   </div>`;
   }
 
@@ -295,7 +313,7 @@ export function buildDocumentHtml(
     <style>
       ${baseCss}
       /* A4 paper: square corners, no card rounding. */
-      .flydoc { width: ${ETICKET_WIDTH}px; height: ${ETICKET_HEIGHT}px; border-radius: 0; }
+      .flydoc { width: ${ETICKET_WIDTH}px; height: ${ETICKET_HEIGHT}px; border-radius: 0; --grid-gap: 26px 20px; }
       .flydoc .head { display: block; position: relative; background-image: url('${esc(photo)}'); background-size: cover; background-position: center; color: #fff; padding: 26px 34px 24px; min-height: 214px; }
       .flydoc .head:before { content: ''; position: absolute; inset: 0; background: linear-gradient(112deg, rgba(6, 16, 44, 0.96) 20%, rgba(9, 26, 74, 0.9) 62%, rgba(12, 40, 110, 0.78)); }
       .flydoc .head > * { position: relative; }
@@ -308,38 +326,9 @@ export function buildDocumentHtml(
       .flydoc .head h1 { margin: 0; font-size: 54px; line-height: 1; font-weight: 800; letter-spacing: -1.4px; text-transform: uppercase; }
       .flydoc .head p { margin: 14px 0 0; font-size: 12.5px; letter-spacing: 0.5px; color: #cfd9f2; }
       .flydoc .rule { height: 8px; }
-      .flydoc .sheet { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; position: relative; }
-      .flydoc .sheet:before { content: ''; position: absolute; inset: 0; background-image: url('${esc(boardingPhoto)}'); background-size: cover; background-position: center 42%; opacity: .3; }
-      .flydoc .sheet:after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(250, 251, 255, .68) 0%, rgba(240, 245, 253, .86) 100%); }
-      .flydoc .sheet > * { position: relative; z-index: 1; }
-      .flydoc .body { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: flex-start; gap: 22px; padding: 22px 34px 10px; }
-      .flydoc .top-row { display: grid; grid-template-columns: 1fr 226px; gap: 30px; align-items: start; }
-      .flydoc .route { border: 1px solid #e2e8f5; background: rgba(255, 255, 255, .78); padding: 22px 24px; }
-      .flydoc .route .ports { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; }
-      .flydoc .route .port b { display: block; font-size: 26px; font-weight: 800; color: #0b1736; line-height: 1; letter-spacing: -0.6px; }
-      .flydoc .route .port span { display: block; font-size: 11px; color: #6b7a95; margin-top: 3px; }
-      .flydoc .route .port.right { text-align: right; }
-      .flydoc .route .flightpath { display: block; border-top: 1px solid #c9d4ec; position: relative; }
-      .flydoc .route .flightpath:after { content: ''; position: absolute; right: 0; top: -5px; border-left: 10px solid #ff3b3b; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
-      .flydoc .route .times { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 14px; }
-      .flydoc .route .time.right { text-align: right; }
-      .flydoc .route .times small { display: block; font-size: 8.5px; letter-spacing: 1.3px; text-transform: uppercase; color: #7b88a1; }
-      .flydoc .route .times b { display: block; font-size: 30px; font-weight: 800; color: #0b1736; line-height: 1.1; margin-top: 3px; }
-      .flydoc .route .times span { display: block; font-size: 10px; letter-spacing: 0.6px; color: #4d5b75; margin-top: 2px; }
-      .flydoc .route .meta { display: flex; justify-content: space-between; margin-top: 14px; padding-top: 12px; border-top: 1px solid #eef2fa; font-size: 10px; letter-spacing: 1.1px; text-transform: uppercase; color: #5b6a86; }
-      .flydoc .qr-col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-      .flydoc .qr-col .qr { width: 218px; height: 218px; }
-      .flydoc .qr-col small { font-size: 8px; letter-spacing: 1px; text-transform: uppercase; color: #7b88a1; text-align: center; }
-      .flydoc .passenger { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 12px 0 10px; background: none; color: #101d3d; border-bottom: 1px solid #e2e8f5; }
-      .flydoc .passenger small { display: block; font-size: 8.5px; letter-spacing: 1.6px; text-transform: uppercase; color: #6b7a95; }
-      .flydoc .passenger .name { display: block; margin-top: 4px; font-size: 31px; font-weight: 800; letter-spacing: -0.5px; color: #0b1736; line-height: 1.15; }
       .flydoc .status b { font-size: 13px; }
       .flydoc .passenger .status { align-items: center; }
-      .flydoc .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 20px; margin-top: 2px; }
-      .flydoc .grid div { border-bottom: 1px solid rgba(226, 232, 245, .95); padding-bottom: 8px; }
-      .flydoc .grid small { display: block; font-size: 8px; letter-spacing: 1.2px; text-transform: uppercase; color: #6b7a95; }
-      .flydoc .grid strong { display: block; font-size: 13.5px; line-height: 1.4; color: #101d3d; margin-top: 3px; }
-      .flydoc .terms { flex: none; margin: 14px 34px 16px; border-top: 1px solid #e2e8f5; padding-top: 12px; text-align: justify; }
+      .flydoc .terms { flex: none; margin: 14px 34px 16px; padding-top: 12px; text-align: justify; }
       .flydoc .terms h2 { margin: 0 0 10px; font-size: 11px; font-weight: 800; letter-spacing: 1.7px; text-transform: uppercase; color: #0b1736; }
       .flydoc .terms ul { margin: 0; padding-left: 16px; list-style: disc outside; }
       .flydoc .terms li::marker { color: #8a97ae; }

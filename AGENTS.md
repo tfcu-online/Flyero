@@ -204,13 +204,20 @@ as the footer rule, the scroll arrow or the chat launcher has to be mounted in `
 ## Travel documents
 
 `src/components/TravelDocuments.tsx` builds both PDFs from one function, `buildDocumentHtml`, which
-returns the markup that html2canvas rasterises. The e-ticket is 794 x 1123 px; the boarding pass uses
-the IATA ATB stock size, 203.2 x 82.55 mm, drawn as 768 x 312 px (a 2.46:1 card with rounded corners).
-Both share the same parts, in order: navy photo header with the brand, the yellow verified badge and
-the reference, the red-to-blue gradient rule, a sheet with the faint boarding photo behind the route,
-the passenger strip, the detail grid, and finally the red footer strip whose notice must stay on one
-line between two plane icons. The badge and reference sit on one right-aligned row so they end exactly
-where the QR column ends.
+returns the markup that html2canvas rasterises. The e-ticket is 794 x 1123 px with square A4 corners;
+the boarding pass is the same sheet on a 768 x 476 px card with 22px rounded corners, so it is a little
+taller than the old 768 x 312 ATB strip and has room for the detail grid.
+
+Both documents share one layout, and only differ in the size variables each sets on `.flydoc`
+(`--port-size`, `--time-size`, `--name-size`, `--qr-size`, `--grid-gap`, `--body-pad`, and so on), so a
+change to the sheet in `baseCss` reaches both. The parts, in order: navy photo header with the brand,
+the yellow verified badge (with its darker gold base strip) and the reference on one right-aligned row,
+the title (E-TICKET / BOARDING PASS, e-ticket also carries the "Issued by Flyero" line), the
+red-magenta-purple-blue gradient rule, a sheet with the faint boarding photo behind the route card and
+QR column, the passenger strip with the green CONFIRMED tick, the three-column detail grid (the
+e-ticket adds a third row and the terms block), and the red footer strip whose notice must stay on one
+line between the logo and the plane icon. The e-ticket detail grid sits under a full-width rule and the
+terms block has no rule above it, matching the signed-off sample.
 
 Documents are rendered one at a time: `serialise()` queues them because the CSS is embedded in the
 markup and two documents sharing the DOM would bleed styles into each other.
