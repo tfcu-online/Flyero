@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BadgeCheck, Check, RotateCcw, ShieldOff, Trash2, UserCheck } from 'lucide-react';
+import { BadgeCheck, Check, FileText, RotateCcw, Send, ShieldOff, Ticket, Trash2, UserCheck } from 'lucide-react';
+import type { Booking } from '@/App';
+import { openETicket, openETicketPdf } from '@/components/TravelDocuments';
 import {
   listTravellers,
   listVerificationRequests,
@@ -8,10 +10,11 @@ import {
   setTravellerStatus,
   setTravellerVerified,
   type Traveller,
+  sendBookingEmail,
   type VerificationRequest,
 } from '@/lib/site';
 
-export function AdminTravellers() {
+export function AdminTravellers({ bookings = [] }: { bookings?: Booking[] }) {
   const [people, setPeople] = useState<Traveller[]>([]);
   const [requests, setRequests] = useState<VerificationRequest[]>([]);
   const [query, setQuery] = useState('');
@@ -65,7 +68,7 @@ export function AdminTravellers() {
         <div className="table-wrap">
           <table>
             <thead>
-              <tr><th>Traveller</th><th>Joined</th><th>Status</th><th>Verification</th><th /></tr>
+              <tr><th>Traveller</th><th>Joined</th><th>Trips</th><th>Status</th><th>Verification</th><th /></tr>
             </thead>
             <tbody>
               {filtered.map((person) => (
@@ -75,6 +78,42 @@ export function AdminTravellers() {
                     <small>{person.email ?? 'No email'}{person.phone ? ` · ${person.phone}` : ''}</small>
                   </td>
                   <td>{person.created_at ? new Date(person.created_at).toLocaleDateString() : '—'}</td>
+                  <td>
+                    {(() => {
+                      const mine = bookings.filter((booking) => booking.passenger_email?.toLowerCase() === (person.email ?? '').toLowerCase());
+                      const latest = mine[0];
+                      if (!latest) return <small>No trips yet</small>;
+                      return (
+                        <div className="traveller-trips">
+                          <small>{mine.length} booking{mine.length > 1 ? 's' : ''} · {latest.booking_reference}</small>
+                          <div className="table-actions">
+                            <button title="Open e-ticket" onClick={() => void openETicket(latest)}><Ticket size={14} /></button>
+                            <button title="Download e-ticket PDF" onClick={() => void openETicketPdf(latest)}><FileText size={14} /></button>
+                            <button
+                              title="Email the ticket to this traveller"
+                              disabled={busyId === person.id}
+                              onClick={() => void act(
+                                person.id,
+                                () => sendBookingEmail({
+                                  email: latest.passenger_email,
+                                  name: latest.passenger_name,
+                                  reference: latest.booking_reference,
+                                  origin: latest.flights?.origin_city,
+                                  destination: latest.flights?.destination_city,
+                                  travelDate: latest.travel_date,
+                                  seat: latest.seat_number,
+                                  total: `$${Number(latest.total_amount).toLocaleString('en-US')}`,
+                                }),
+                                `Ticket ${latest.booking_reference} sent to ${latest.passenger_email}.`,
+                              )}
+                            >
+                              <Send size={14} />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </td>
                   <td>
                     <span className={person.status === 'active' ? 'success-chip' : 'warning-chip'}>{person.status}</span>
                   </td>
@@ -111,7 +150,7 @@ export function AdminTravellers() {
                 </tr>
               ))}
               {filtered.length === 0 && (
-                <tr><td colSpan={5}><small>No traveller accounts yet.</small></td></tr>
+                <tr><td colSpan={6}><small>No traveller accounts yet.</small></td></tr>
               )}
             </tbody>
           </table>

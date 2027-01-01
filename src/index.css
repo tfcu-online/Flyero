@@ -542,3 +542,58 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 
 /* Admin payments: keep the save button at its natural width */
 .payment-row .primary-button, .verify-card .primary-button, .admin-form-grid + .primary-button { justify-self: start; width: fit-content; }
+
+/* ---------- Standalone pages use the deep navy theme, never white ---------- */
+.page { background: #050b1c; color: #dbe4f6; }
+.page-body { background: #050b1c; }
+.page-empty { background: #0b1733; border-color: #25334f; color: #9ca9c4; }
+.page-empty h2 { color: #fff; }
+.page-h2 { color: #ffffff; }
+.page-stats > div { background: #0b1733; border-color: #25334f; }
+.page-stats strong { color: #ffffff; }
+.page-stats small { color: #8fa1c7; }
+.step-card { background: #0b1733; border-color: #25334f; }
+.step-card h3 { color: #ffffff; }
+.step-card p { color: #a9b6d0; }
+.check-list li { color: #c7d0e4; }
+.contact-card { background: #0b1733; border-color: #25334f; color: #c7d0e4; }
+.contact-card strong { color: #ffffff; }
+.contact-card span { color: #9ca9c4; }
+.contact-form { background: #0b1733; border-color: #25334f; }
+.contact-form label { color: #8fa1c7; }
+.contact-form input, .contact-form textarea { background: #08122b; border-color: #25334f; color: #eaf0ff; }
+.contact-form input::placeholder, .contact-form textarea::placeholder { color: #64748b; }
+.form-note { color: #4ade80; }
+.plain-list { color: #c7d0e4; }
+.page-note-tip { margin: 4px 0 0; font-size: 12px; line-height: 1.6; color: #8fa1c7; }
+
+/* ---------- Payment speed labels ---------- */
+.speed-chip { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; padding: 3px 9px; border-radius: 999px; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; vertical-align: middle; }
+.speed-chip.fastest { background: linear-gradient(90deg, #ff3b3b, #ff7a3b); color: #fff; }
+.speed-chip.fast { background: rgba(75, 136, 239, .18); color: #a9c8ff; border: 1px solid rgba(75, 136, 239, .4); }
+.speed-chip.slow { background: rgba(255, 255, 255, .07); color: #9ca9c4; border: 1px solid rgba(255, 255, 255, .14); }
+.payment-speed-list li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.payment-row select { font: inherit; font-size: 14px; color: #eaf0ff; background: #08122b; border: 1px solid #25334f; border-radius: 10px; padding: 11px 13px; }
+
+/* ---------- Gradient rule above the footer ---------- */
+.footer { border-top: 0; }
+.footer::before { content: ''; display: block; height: 3px; background: linear-gradient(90deg, #ff3b3b 0%, #a13bff 45%, #3b6bff 100%); }
+.footer-top { background: linear-gradient(180deg, #0a1230 0%, #071029 65%, #060d22 100%); }
+.footer-legal { background: #060d22; }
+.footer-bottom { background: #060d22; }
+
+/* ---------- Never let labels run together ---------- */
+.deal-body { display: grid; gap: 8px; }
+.deal-body .muted { display: block; }
+.airline-line + .muted { margin-top: -2px; }
+.traveller-trips { display: grid; gap: 6px; justify-items: start; }
+.traveller-trips small { color: #919bad; font-size: 10px; }
+.send-ticket-btn { color: #238c73; border-color: #c3eadf; }
+
+/* ---------- Live flight / ISFT source switch ---------- */
+.source-tabs { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; flex-wrap: wrap; }
+.source-tabs button { display: inline-flex; align-items: center; gap: 7px; border: 1px solid #25334f; background: #0b1733; color: #aab6cd; font: inherit; font-size: 13px; font-weight: 700; padding: 9px 15px; border-radius: 999px; cursor: pointer; }
+.source-tabs button.active { background: linear-gradient(90deg, #ff3b3b, #ff7a3b); border-color: transparent; color: #fff; }
+.source-hint { font-size: 12px; color: #8fa1c7; }
+.paid-badge.pending { color: #b45309; }
+.paid-badge.pending i { background: #f59e0b; box-shadow: 0 0 0 3px rgba(245, 158, 11, .18); }

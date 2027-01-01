@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import type { Flight } from '@/App';
 import { fetchLiveNearby } from '@/lib/liveFlights';
-import { listPaymentMethods } from '@/lib/site';
+import { listPaymentMethods, paymentSpeed, type PaymentMethod } from '@/lib/site';
 
 const money = (value: number) => `$${value.toLocaleString('en-US')}`;
 
@@ -157,7 +157,7 @@ export function AboutPage({ onSearch }: { onSearch: () => void }) {
 }
 
 export function ContactPage({ email, phone }: { email: string; phone: string }) {
-  const [methods, setMethods] = useState<{ label: string }[]>([]);
+  const [methods, setMethods] = useState<PaymentMethod[]>([]);
   const [sent, setSent] = useState('');
 
   useEffect(() => {
@@ -219,9 +219,16 @@ export function ContactPage({ email, phone }: { email: string; phone: string }) 
           <div className="page-note">
             <Wallet size={22} />
             <h3>Payment methods we accept</h3>
-            <ul className="plain-list">
-              {methods.map((method) => <li key={method.label}><BadgeCheck size={15} /> {method.label}</li>)}
+            <ul className="plain-list payment-speed-list">
+              {methods.map((method) => (
+                <li key={method.id}>
+                  <BadgeCheck size={15} />
+                  <span>{method.label}</span>
+                  <span className={`speed-chip ${paymentSpeed(method).tone}`}>{paymentSpeed(method).label}</span>
+                </li>
+              ))}
             </ul>
+            <p className="page-note-tip">Crypto is the fastest way to clear a fare. Chime and Venmo clear fast too. A bank transfer can take up to 3 days to confirm.</p>
             <div className="page-note-foot"><MapPin size={15} /> Flyero Travel Ltd · London, United Kingdom</div>
           </div>
         </div>

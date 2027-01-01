@@ -151,3 +151,25 @@ can be created, retitled, paused and removed from Team; they cannot touch the su
 Brand block (logo, name, description, trust line) → Explore and Support columns → divider → copyright
 → support email and phone → legal policy links. On phones the two columns stack and the contact row
 stays side by side.
+
+## Live flight and ISFT search
+
+The search card has a source switch: **Live flight** (default) queries live airline inventory, and
+**ISFT** (internal simulated flight terminal) lists every simulated flight an admin loaded in the
+inventory. `flightSource` lives in `App.tsx` and is passed to `SearchCard` and `Results`, which labels
+the result list `ISFT · N simulated flights` when the simulated terminal is active.
+
+## Payments and booking status
+
+New bookings are inserted with `status: 'pending'`. Checkout says "Payment under review" and the
+traveller is told the e-ticket is issued after an admin approves the payment. Approving a booking in
+the admin Bookings tab sets it to `confirmed` and emails the traveller. Payment speed labels come from
+`payment_methods.speed` / `speed_rank`: crypto (BTC, USDT, ETH) is **Fastest**, Chime, Venmo, card and
+mobile money are **Fast**, and bank transfer is **Up to 3 days**. The chips are rendered by
+`paymentSpeed()` from `src/lib/site.ts` at checkout, on the Contact page and in the admin payments list.
+
+## Support chat
+
+`SupportLauncher` is the only chat entry point. It hides the tawk.to bubble, and `watchSupportChat()`
+in `src/lib/tawk.ts` hides our own button while the chat window is open, then hides the tawk bubble
+again when the window is minimised so two icons never appear together.

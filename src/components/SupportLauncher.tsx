@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MessageCircle } from 'lucide-react';
-import { hasSupportChat } from '@/lib/tawk';
+import { hasSupportChat, watchSupportChat } from '@/lib/tawk';
 
 const IDLE_MS = 5000;
 
 export function SupportLauncher() {
   const [visible, setVisible] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const hideTimer = useRef<number | undefined>(undefined);
   const hovering = useRef(false);
 
@@ -39,6 +40,11 @@ export function SupportLauncher() {
 
   useEffect(() => {
     if (!hasSupportChat) return;
+    return watchSupportChat((open) => setChatOpen(open));
+  }, []);
+
+  useEffect(() => {
+    if (!hasSupportChat) return;
     const onScroll = () => reveal();
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => {
@@ -47,7 +53,7 @@ export function SupportLauncher() {
     };
   }, [reveal]);
 
-  if (!hasSupportChat) return null;
+  if (!hasSupportChat || chatOpen) return null;
 
   const open = () => {
     const api = window.Tawk_API;

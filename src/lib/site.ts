@@ -38,7 +38,52 @@ export type PaymentMethod = {
   instructions: string;
   active: boolean;
   sort_order: number;
+  speed?: string | null;
+  speed_rank?: number | null;
 };
+
+const CRYPTO_KINDS = ['btc', 'usdt', 'eth', 'crypto', 'bitcoin', 'usdc', 'sol'];
+
+export function paymentSpeed(method: PaymentMethod): { label: string; tone: 'fastest' | 'fast' | 'slow' } {
+  const kind = (method.kind ?? '').toLowerCase();
+  const stored = (method.speed ?? '').trim();
+  if (stored) {
+    const tone = /fastest/i.test(stored) ? 'fastest' : /fast|instant|same day/i.test(stored) ? 'fast' : 'slow';
+    return { label: stored, tone };
+  }
+  if (CRYPTO_KINDS.includes(kind)) return { label: 'Fastest', tone: 'fastest' };
+  if (kind === 'bank_transfer') return { label: 'Up to 3 days', tone: 'slow' };
+  return { label: 'Fast', tone: 'fast' };
+}
+
+export async function sendBookingEmail(booking: {
+  email: string | null;
+  name: string;
+  reference: string;
+  origin?: string;
+  destination?: string;
+  travelDate?: string;
+  seat?: string;
+  total?: string;
+  note?: string;
+}): Promise<string | null> {
+  if (!booking.email) return 'This booking has no email address.';
+  const { error } = await supabase.functions.invoke('send-booking-email', {
+    body: {
+      email: booking.email,
+      name: booking.name,
+      reference: booking.reference,
+      ticketNumber: booking.reference,
+      origin: booking.origin,
+      destination: booking.destination,
+      travelDate: booking.travelDate,
+      seat: booking.seat,
+      total: booking.total,
+      note: booking.note ?? 'Your e-ticket is attached to this booking and ready to download from your account.',
+    },
+  });
+  return error?.message ?? null;
+}
 
 export async function listPaymentMethods(): Promise<PaymentMethod[]> {
   const { data } = await supabase.from('payment_methods').select('*').order('sort_order');

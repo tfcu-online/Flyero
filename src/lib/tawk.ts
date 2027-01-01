@@ -5,6 +5,10 @@ type TawkApi = {
   minimize?: () => void;
   showWidget?: () => void;
   hideWidget?: () => void;
+  isChatMaximized?: () => boolean;
+  onChatMaximized?: () => void;
+  onChatMinimized?: () => void;
+  onChatHidden?: () => void;
 };
 
 declare global {
@@ -21,6 +25,39 @@ export function openSupportChat() {
   if (!api?.maximize) return false;
   api.maximize();
   return true;
+}
+
+/** Runs `listener` whenever the tawk window opens or closes so callers can hide their own launcher. */
+export function watchSupportChat(listener: (open: boolean) => void) {
+  if (!TAWK_PROPERTY_ID) return () => {};
+  let stopped = false;
+
+  const attach = () => {
+    const api = window.Tawk_API;
+    if (!api || stopped) return false;
+    api.onChatMaximized = () => listener(true);
+    api.onChatMinimized = () => {
+      listener(false);
+      api.hideWidget?.();
+    };
+    api.onChatHidden = () => listener(false);
+    return true;
+  };
+
+  if (!attach()) {
+    let attempts = 0;
+    const id = window.setInterval(() => {
+      if (attach() || ++attempts > 60) window.clearInterval(id);
+    }, 250);
+    return () => {
+      stopped = true;
+      window.clearInterval(id);
+    };
+  }
+
+  return () => {
+    stopped = true;
+  };
 }
 
 export function loadTawkChat() {

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, Save } from 'lucide-react';
-import { listPaymentMethods, savePaymentMethod, type PaymentMethod } from '@/lib/site';
+import { listPaymentMethods, paymentSpeed, savePaymentMethod, type PaymentMethod } from '@/lib/site';
 
 export function AdminPayments() {
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
@@ -19,6 +19,8 @@ export function AdminPayments() {
       details: method.details,
       instructions: method.instructions,
       active: method.active,
+      speed: method.speed,
+      speed_rank: method.speed_rank,
     });
     setStatus(error ?? `${method.label} saved.`);
     window.setTimeout(() => setStatus(''), 3500);
@@ -54,6 +56,7 @@ export function AdminPayments() {
                 value={method.label}
                 onChange={(event) => update(method.id, { label: event.target.value })}
               />
+              <span className={`speed-chip ${paymentSpeed(method).tone}`}>{paymentSpeed(method).label}</span>
               <span className={method.active ? 'success-chip' : 'warning-chip'}>
                 {method.active ? 'Available' : 'Hidden'}
               </span>
@@ -72,6 +75,22 @@ export function AdminPayments() {
                 value={method.instructions ?? ''}
                 onChange={(event) => update(method.id, { instructions: event.target.value })}
               />
+            </label>
+            <label>
+              How fast it clears
+              <select
+                value={method.speed ?? paymentSpeed(method).label}
+                onChange={(event) => {
+                  const label = event.target.value;
+                  const rank = label === 'Fastest' ? 1 : label === 'Fast' ? 3 : 9;
+                  update(method.id, { speed: label, speed_rank: rank });
+                  void persist({ ...method, speed: label, speed_rank: rank });
+                }}
+              >
+                <option value="Fastest">Fastest</option>
+                <option value="Fast">Fast</option>
+                <option value="Up to 3 days">Up to 3 days</option>
+              </select>
             </label>
             <button className="outline-button small-button" onClick={() => void persist(method)}>
               <Save size={14} /> Save
