@@ -204,7 +204,7 @@ export function ContactPage({ email, phone }: { email: string; phone: string }) 
             }}
           >
             <h2 className="page-h2">Send a message</h2>
-            <label>Your name<input name="name" required placeholder="Ada Okafor" /></label>
+            <label>Your name<input name="name" required placeholder="John Doe" /></label>
             <label>Email<input name="email" type="email" required placeholder="you@example.com" /></label>
             <label>Message<textarea name="message" rows={4} required placeholder="How can we help?" /></label>
             <button className="primary-button" type="submit">Send message</button>

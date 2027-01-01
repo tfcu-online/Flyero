@@ -15,6 +15,7 @@ import { AdminSite } from '@/components/AdminSite';
 import { AdminTravellers } from '@/components/AdminTravellers';
 import { AdminPayments } from '@/components/AdminPayments';
 import { AdminNotifications } from '@/components/AdminNotifications';
+import { NoticeDialog } from '@/components/NoticeDialog';
 import { DEFAULT_SITE, fetchSiteSettings, sendBookingEmail, type SiteSettings } from '@/lib/site';
 import { SupportLauncher } from '@/components/SupportLauncher';
 import ScrollToggle from '@/components/ScrollToggle';
@@ -101,7 +102,7 @@ function App() {
   const [passengers, setPassengers] = useState(1);
   const [query, setQuery] = useState('');
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [notice, setNotice] = useState('');
+  const [notice, setNotice] = useState<{ title: string; message: string } | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSearching, setIsSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<Flight[] | null>(null);
@@ -191,7 +192,7 @@ function App() {
   const searchFlights = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setView('results');
-    setNotice('');
+    setNotice(null);
     setSearchResults(null);
     if (flightSource === 'isft') {
       setIsSearching(false);
@@ -254,7 +255,7 @@ function App() {
       }
       void supabase.functions.invoke('send-booking-email', { body: { email: booking.passenger_email, reference, name: booking.passenger_name, origin: selectedFlight.origin_city, destination: selectedFlight.destination_city, travelDate, seat: booking.seat_number, boardingGroup: 'Pending check-in', ticketNumber: reference, total: money(Number(booking.total_amount)) } });
     }
-    setNotice(`Booking ${reference} received. We are confirming your payment and will issue your e-ticket as soon as it clears.`);
+    setNotice({ title: 'Booking received', message: `Reference ${reference}. We are confirming your payment and will issue your e-ticket as soon as it clears.` });
     setView('home');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -264,7 +265,7 @@ function App() {
     const profile = await fetchAdminProfile(user.id);
     setIsMenuOpen(false);
     if (!profile) {
-      setNotice('This account is not an approved administrator.');
+      setNotice({ title: 'Access denied', message: 'This account is not an approved administrator.' });
       setView('trips');
       return;
     }
@@ -308,7 +309,14 @@ function App() {
       </header>}
       {isMenuOpen && <button className="menu-scrim" aria-label="Close menu" onClick={() => setIsMenuOpen(false)} />}
 
-      {notice && <div className="notice"><Check size={18} /> {notice}<button onClick={() => setNotice('')}><X size={16} /></button></div>}
+      {notice && (
+        <NoticeDialog
+          title={notice.title}
+          message={notice.message}
+          tone={notice.title === 'Access denied' ? 'alert' : 'success'}
+          onClose={() => setNotice(null)}
+        />
+      )}
       {view === 'home' && <Home featured={featured} destinations={destinations} onSeeAll={() => go('deals')} searchMode={searchMode} setSearchMode={setSearchMode} flightSource={flightSource} setFlightSource={setFlightSource} origin={origin} setOrigin={setOrigin} destination={destination} setDestination={setDestination} travelDate={travelDate} setTravelDate={setTravelDate} returnDate={returnDate} setReturnDate={setReturnDate} passengers={passengers} setPassengers={setPassengers} onSearch={searchFlights} onBook={startBooking} />}
       {view === 'deals' && <DealsPage flights={flights} onBook={startBooking} onSearch={() => go('home')} />}
       {view === 'about' && <AboutPage onSearch={() => go('home')} />}
@@ -316,7 +324,7 @@ function App() {
       {view === 'help' && <HelpPage email={site.support_email} phone={site.support_phone} onCheckIn={openCheckIn} onContact={() => go('contact')} />}
       {view === 'results' && <Results source={flightSource} flights={searchResults ?? (matchingFlights.length ? matchingFlights : flights)} origin={origin} destination={destination} query={query} setQuery={setQuery} onBack={() => setView('home')} onBook={startBooking} isLive={Boolean(searchResults)} isSearching={isSearching} travelDate={travelDate} />}
       {view === 'checkout' && selectedFlight && <EnhancedCheckout flight={selectedFlight} travelDate={travelDate} passengers={passengers} setTravelDate={setTravelDate} setPassengers={setPassengers} onSubmit={submitBooking} onBack={() => setView('results')} />}
-      {view === 'auth' && <AuthScreen mode={authMode} onModeChange={setAuthMode} onBack={() => setView('home')} onSuccess={completeAuth} site={site} />}
+      {view === 'auth' && <AuthScreen mode={authMode} onModeChange={setAuthMode} onBack={() => { setPendingFlight(null); setView('home'); }} onSuccess={completeAuth} site={site} reason={pendingFlight ? 'Sign in or create a free account to continue. Every booking is kept in your trips, so we ask for an account before checkout.' : ''} />}
       {view === 'admin' && adminProfile && !adminStage && <Admin flights={flights} bookings={bookings} profile={adminProfile} onBack={() => setView('home')} onFlightsChange={setFlights} onBookingsChange={setBookings} />}
       {view === 'admin' && adminProfile && adminStage && <AdminGate profile={adminProfile} mode={adminStage} onUnlocked={() => { markAdminSession(adminProfile.user_id); setAdminStage(null); }} onExit={() => setView('home')} />}
       {view === 'checkin' && <CheckIn onBack={() => setView('home')} onComplete={(booking) => { setCheckedBooking(booking); setView('boarding'); }} />}
@@ -411,9 +419,113 @@ function Home({ featured, destinations, searchMode, setSearchMode, flightSource,
 
 function DealCard({ flight, onBook }: { flight: Flight; onBook: (flight: Flight) => void }) { const discount = flight.original_price ? Math.round((1 - flight.price / flight.original_price) * 100) : 0; const badge = discount >= 28 ? `-${discount}%` : flight.seats_left <= 3 ? 'Flash sale' : 'Best seller'; return <article className="deal-card"><div className="deal-image"><img src={flight.image_url} alt={`${flight.destination_city} skyline`} /><span className="deal-badge">{badge}</span><div className="deal-location"><small>{flight.origin_code} <Plane size={13} /> {flight.destination_code}</small><h3>{flight.destination_city}</h3><span>from {flight.origin_city}</span></div></div><div className="deal-body"><div className="airline-line"><AirlineLogo className="mini-logo" code={flight.airline_code} style={airlineStyle(flight.airline_code)} /><span>{flight.airline}</span></div><span className="muted">{flight.cabin} · Round trip</span><div className="deal-price"><div><strong>{money(flight.price)}</strong><del>{flight.original_price ? money(flight.original_price) : ''}</del></div><button onClick={() => onBook(flight)} aria-label={`Book flight to ${flight.destination_city}`}><ArrowRight /></button></div></div></article>; }
 
-function Results({ flights, origin, destination, query, setQuery, onBack, onBook, isLive, isSearching, travelDate, source = 'live' }: { flights: Flight[]; origin: string; destination: string; query: string; setQuery: (value: string) => void; onBack: () => void; onBook: (flight: Flight) => void; isLive: boolean; isSearching: boolean; travelDate: string; source?: FlightSource }) { return <main className="results-page"><div className="results-top"><button className="back-link" onClick={onBack}>← Back to explore</button><div className="results-route"><span>{origin}</span><ArrowRight size={17} /><span>{destination}</span><small>· {source === 'isft' ? `ISFT · ${flights.length} simulated flights` : isLive ? 'Live flights' : isSearching ? 'Searching live fares…' : `${flights.length} flights found`}</small></div></div><div className="results-layout"><aside className="filters"><span className="eyebrow coral"><span /> Refine search</span><h2>Find your<br />best flight</h2><label>Search airlines or cities<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Try Emirates" /></label><div className="filter-block"><b>Stops</b><label className="check-row"><input type="checkbox" defaultChecked /> Non-stop <span>8</span></label><label className="check-row"><input type="checkbox" /> 1 stop <span>4</span></label></div><div className="filter-block"><b>Cabin class</b><label className="check-row"><input type="checkbox" defaultChecked /> Economy <span>12</span></label><label className="check-row"><input type="checkbox" /> Business <span>3</span></label></div></aside><section className="result-list"><div className="list-header"><div><h1>{source === 'isft' ? 'Simulated terminal' : 'Flights from'} {source === 'isft' ? '' : origin}</h1><p>Best matches for {destination} · {dateLabel(travelDate)}</p></div><button className="sort-button">Sort: Recommended <ChevronDown size={16} /></button></div>{flights.length === 0 ? <div className="empty-state"><Plane size={32} /><h3>No flights found</h3><p>Try a different city or airline.</p></div> : flights.map((flight) => <FlightRow key={flight.id} flight={flight} onBook={onBook} />)}</section></div></main>; }
+const durationMinutes = (value: string) => {
+  const hours = /(\d+)\s*h/i.exec(value);
+  const mins = /(\d+)\s*m/i.exec(value);
+  return (hours ? Number(hours[1]) * 60 : 0) + (mins ? Number(mins[1]) : 0);
+};
 
-function FlightRow({ flight, onBook }: { flight: Flight; onBook: (flight: Flight) => void }) { return <article className="flight-row"><div className="flight-airline"><AirlineLogo className="large-logo" code={flight.airline_code} style={airlineStyle(flight.airline_code)} /><div><strong>{flight.airline}</strong><small>{flight.cabin}</small></div></div><div className="flight-times"><div><strong>{flight.departure_time}</strong><small>{flight.origin_code}</small></div><div className="flight-duration"><span>{flight.duration}</span><i /><small>{flight.stops}</small></div><div><strong>{flight.arrival_time}</strong><small>{flight.destination_code}</small></div></div><div className="row-price"><small>from</small><strong>{money(flight.price)}</strong><button onClick={() => onBook(flight)}>Select <ArrowRight size={15} /></button><small>{flight.seats_left} seats left</small></div></article>; }
+function PickCard({ flight, tag, note, onBook }: { flight: Flight; tag: string; note: string; onBook: (flight: Flight) => void }) {
+  return (
+    <article className={`pick-card ${tag.toLowerCase()}`}>
+      <div className="pick-head">
+        <span className="pick-tag">{tag}</span>
+        <AirlineLogo code={flight.airline_code} className="pick-logo" />
+      </div>
+      <strong className="pick-price">{money(flight.price)}</strong>
+      <span className="pick-airline">{flight.airline}</span>
+      <div className="pick-meta">
+        <span>{flight.duration}</span>
+        <span>{flight.stops}</span>
+        <span>{flight.seats_left} seats left</span>
+      </div>
+      <button onClick={() => onBook(flight)}>{note} <ArrowRight size={15} /></button>
+    </article>
+  );
+}
+
+function Results({ flights, origin, destination, query, setQuery, onBack, onBook, isLive, isSearching, travelDate, source = 'live' }: { flights: Flight[]; origin: string; destination: string; query: string; setQuery: (value: string) => void; onBack: () => void; onBook: (flight: Flight) => void; isLive: boolean; isSearching: boolean; travelDate: string; source?: FlightSource }) {
+  const cheapest = flights.length > 1 ? flights.reduce((best, flight) => (flight.price < best.price ? flight : best), flights[0]) : null;
+  const fastest = flights.length > 1 ? flights.reduce((best, flight) => (durationMinutes(flight.duration) < durationMinutes(best.duration) ? flight : best), flights[0]) : null;
+  return (
+    <main className="results-page">
+      <div className="results-top">
+        <button className="back-link" onClick={onBack}>← Back to explore</button>
+        <div className="results-route">
+          <span>{origin}</span>
+          <ArrowRight size={17} />
+          <span>{destination}</span>
+          <small>· {source === 'isft' ? `ISFT · ${flights.length} simulated flights` : isLive ? 'Live flights' : isSearching ? 'Searching live fares…' : `${flights.length} flights found`}</small>
+        </div>
+      </div>
+      <div className="results-layout">
+        <aside className="filters">
+          <span className="eyebrow coral"><span /> Refine search</span>
+          <h2>Find your<br />best flight</h2>
+          <label>Search airlines or cities<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Try Emirates" /></label>
+          <div className="filter-block">
+            <b>Stops</b>
+            <label className="check-row"><input type="checkbox" defaultChecked /> Non-stop <span>8</span></label>
+            <label className="check-row"><input type="checkbox" /> 1 stop <span>4</span></label>
+          </div>
+          <div className="filter-block">
+            <b>Cabin class</b>
+            <label className="check-row"><input type="checkbox" defaultChecked /> Economy <span>12</span></label>
+            <label className="check-row"><input type="checkbox" /> Business <span>3</span></label>
+          </div>
+        </aside>
+        <section className="result-list">
+          <div className="list-header">
+            <div>
+              <h1>{source === 'isft' ? 'Simulated terminal' : 'Flights from'} {source === 'isft' ? '' : origin}</h1>
+              <p>Best matches for {destination} · {dateLabel(travelDate)}</p>
+            </div>
+            <button className="sort-button">Sort: Recommended <ChevronDown size={16} /></button>
+          </div>
+          {flights.length === 0 ? (
+            <div className="empty-state"><Plane size={32} /><h3>No flights found</h3><p>Try a different city or airline.</p></div>
+          ) : (
+            <>
+              {cheapest && fastest && (
+                <div className="flight-picks">
+                  <PickCard flight={cheapest} tag="Cheapest" note="Take this fare" onBook={onBook} />
+                  <PickCard flight={fastest} tag="Fastest" note="Shortest flight" onBook={onBook} />
+                </div>
+              )}
+              <div className="flight-list">
+                {flights.map((flight) => <FlightRow key={flight.id} flight={flight} onBook={onBook} />)}
+              </div>
+            </>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function FlightRow({ flight, onBook }: { flight: Flight; onBook: (flight: Flight) => void }) {
+  return (
+    <article className="flight-row">
+      <div className="flight-airline">
+        <AirlineLogo className="large-logo" code={flight.airline_code} />
+        <div>
+          <strong>{flight.airline}</strong>
+          <small className="flight-sub"><span>{flight.cabin}</span><span>{flight.seats_left} seats left</span></small>
+        </div>
+      </div>
+      <div className="flight-times">
+        <div><strong>{flight.departure_time}</strong><small>{flight.origin_code}</small></div>
+        <div className="flight-duration"><span>{flight.duration}</span><i /><small>{flight.stops}</small></div>
+        <div><strong>{flight.arrival_time}</strong><small>{flight.destination_code}</small></div>
+      </div>
+      <div className="row-price">
+        <small>from</small>
+        <strong>{money(flight.price)}</strong>
+        <button onClick={() => onBook(flight)}>Select <ArrowRight size={15} /></button>
+      </div>
+    </article>
+  );
+}
 
 
 function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookingsChange }: { flights: Flight[]; bookings: Booking[]; profile: AdminProfile; onBack: () => void; onFlightsChange: (flights: Flight[]) => void; onBookingsChange: (bookings: Booking[]) => void }) { const [tab, setTab] = useState<'overview' | 'flights' | 'bookings' | 'team' | 'security' | 'site' | 'travellers' | 'payments' | 'notifications'>('overview');
@@ -496,7 +608,66 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
           <button className="admin-view-site" onClick={onBack}>View site</button>
         </header>
         <div className="admin-body">
-        {tab === 'overview' && <><div className="metric-grid"><Metric icon={<BarChart3 />} label="Total revenue" value={money(revenue)} trend="+18.4%" /><Metric icon={<Ticket />} label="Confirmed bookings" value={String(bookings.length)} trend="+12.8%" /><Metric icon={<Plane />} label="Active flights" value={String(flights.filter((flight) => flight.active).length)} trend="+4 routes" /><Metric icon={<Users />} label="Travellers" value={String(bookings.reduce((sum, booking) => sum + booking.passengers, 0))} trend="This month" /></div><div className="admin-panels"><section className="panel"><div className="panel-heading"><div><span className="eyebrow coral"><span /> Latest activity</span><h2>Recent bookings</h2></div><button className="link-button" onClick={() => setTab('bookings')}>View all <ArrowRight size={16} /></button></div>{bookings.slice(0, 4).map((booking) => <BookingLine key={booking.id} booking={booking} />)}{bookings.length === 0 && <div className="empty-small">No bookings yet. Your next traveller will appear here.</div>}</section><section className="panel performance"><div className="panel-heading"><div><span className="eyebrow coral"><span /> Route pulse</span><h2>Top destinations</h2></div></div>{flights.slice(0, 5).map((flight, index) => <div className="route-bar" key={flight.id}><span>{flight.destination_city}</span><div><i style={{ width: `${84 - index * 12}%` }} /></div><b>{84 - index * 12}%</b></div>)}</section></div></>}{tab === 'flights' && <section className="panel full-panel"><div className="panel-heading"><div><span className="eyebrow coral"><span /> Inventory control</span><h2>Flight inventory</h2><p>Manage routes visible in the customer search. Toggle approval to publish or unpublish flights.</p></div><button className="primary-button small-button" onClick={() => { setEditing(null); setShowForm(true); }}><Plus size={17} /> Simulate flight</button></div><div className="table-wrap"><table><thead><tr><th>Route</th><th>Airline</th><th>Schedule</th><th>Fare</th><th>Seats</th><th>Approved</th><th /></tr></thead><tbody>{flights.map((flight) => <tr key={flight.id}><td><strong>{flight.origin_code} → {flight.destination_code}</strong><small>{flight.origin_city} to {flight.destination_city}</small></td><td>{flight.airline}</td><td>{flight.departure_time} · {flight.duration}<small>{flight.stopover_cities ? 'Via ' + flight.stopover_cities : 'Non-stop'}</small></td><td><strong>{money(flight.price)}</strong></td><td><span className={flight.seats_left < 5 ? 'warning-chip' : 'success-chip'}>{flight.seats_left} left</span></td><td><button className={`approval-toggle ${flight.approved ? 'approved' : 'pending'}`} onClick={() => void toggleApproval(flight)}>{flight.approved ? 'Approved' : 'Pending'}</button></td><td><div className="table-actions"><button onClick={() => { setEditing(flight); setShowForm(true); }}><Pencil size={15} /></button><button onClick={() => void removeFlight(flight.id)}><Trash2 size={15} /></button></div></td></tr>)}</tbody></table></div></section>}{tab === 'bookings' && <section className="panel full-panel"><div className="panel-heading"><div><span className="eyebrow coral"><span /> Traveller desk</span><h2>All bookings</h2><p>Review, update, and download e-tickets for approved flights.</p></div></div>{cardNote && <div className="admin-save-note"><Check size={15} /> {cardNote}</div>}<div className="bookings-grid">{bookings.map((booking) => <div className="booking-card" key={booking.id}><span className="avatar">{booking.passenger_name.slice(0, 1).toUpperCase()}</span><div className="booking-card-main"><span className="route-line">{booking.flights ? `${booking.flights.origin_city} → ${booking.flights.destination_city}` : 'Flight removed'}<small>REF {booking.booking_reference}</small></span><span className="meta-line"><span>{booking.passenger_name}</span><span>{booking.passenger_email}</span><span>{dateLabel(booking.travel_date)}</span></span></div><div className="booking-card-side"><span className="amount">{money(Number(booking.total_amount))}</span><span className={booking.status === 'confirmed' ? 'paid-chip' : 'warning-chip'}>{booking.status === 'confirmed' ? 'Paid' : booking.status}</span><div className="card-actions"><button className="card-action is-confirm" disabled={booking.status === 'confirmed'} onClick={() => void updateBooking(booking.id, 'confirmed')} title="Confirm this payment and issue the e-ticket"><BadgeCheck size={15} /> Confirm payment</button><ActionMenu label="Download" icon={<Download size={15} />} items={[{ label: 'E-ticket PDF', icon: <FileText size={14} />, onSelect: () => void openETicketPdf(booking) }, { label: 'E-ticket image', icon: <ImageIcon size={14} />, onSelect: () => void openETicket(booking) }, { label: 'Boarding pass PDF', icon: <FileText size={14} />, onSelect: () => void openBoardingPassPdf(booking) }, { label: 'Boarding pass image', icon: <ImageIcon size={14} />, onSelect: () => void openBoardingPassDoc(booking) }, { label: 'Email to traveller', icon: <Send size={14} />, onSelect: () => void sendBookingEmail({ email: booking.passenger_email, name: booking.passenger_name, reference: booking.booking_reference, origin: booking.flights?.origin_city, destination: booking.flights?.destination_city, travelDate: booking.travel_date, seat: booking.seat_number ?? undefined, total: money(Number(booking.total_amount)) }).then((error) => { setCardNote(error ?? `Ticket ${booking.booking_reference} emailed to ${booking.passenger_email}.`); window.setTimeout(() => setCardNote(''), 5000); }) }]} /><button className="card-action" onClick={() => setEditingBooking(booking)} title="Modify this booking"><Pencil size={15} /> Modify</button></div></div></div>)}</div></section>}{tab === 'bookings' && <ManifestManager bookings={bookings} onBookingsChange={onBookingsChange} />}{tab === 'travellers' && <AdminTravellers bookings={bookings} />}{tab === 'site' && isSuper(profile) && <AdminSite />}{tab === 'payments' && isSuper(profile) && <AdminPayments />}{tab === 'notifications' && isSuper(profile) && <AdminNotifications adminId={profile.user_id} />}{tab === 'team' && can(profile, 'team') && <AdminTeam me={profile} />}{tab === 'security' && <AdminSecurity me={profile} />}{editingBooking && <div className="modal-backdrop" onMouseDown={() => setEditingBooking(null)}><form className="modal" onSubmit={saveBooking} onMouseDown={(event) => event.stopPropagation()}><div className="modal-heading"><div><span className="eyebrow coral"><span /> Booking {editingBooking.booking_reference}</span><h2>Modify booking</h2></div><button type="button" onClick={() => setEditingBooking(null)}><X /></button></div><div className="form-grid"><label>Passenger name<input name="passenger_name" defaultValue={editingBooking.passenger_name} required /></label><label>Email<input type="email" name="passenger_email" defaultValue={editingBooking.passenger_email ?? ''} required /></label><label>Phone<input name="passenger_phone" defaultValue={editingBooking.passenger_phone ?? ''} /></label><label>Travel date<input type="date" name="travel_date" defaultValue={editingBooking.travel_date} required /></label><label>Seat<input name="seat_number" defaultValue={editingBooking.seat_number ?? ''} /></label><label>Total (USD)<input type="number" step="0.01" name="total_amount" defaultValue={Number(editingBooking.total_amount)} required /></label><label>Status<select name="status" defaultValue={editingBooking.status}><option value="confirmed">Confirmed</option><option value="pending">Pending</option><option value="cancelled">Cancelled</option></select></label></div><button className="primary-button" type="submit">Save changes</button></form></div>}{showForm && <div className="modal-backdrop" onMouseDown={() => setShowForm(false)}><form className="modal" onSubmit={saveFlight} onMouseDown={(event) => event.stopPropagation()}><div className="modal-heading"><div><span className="eyebrow coral"><span /> {editing ? 'Edit route' : 'New route'}</span><h2>{editing ? 'Update flight' : 'Simulate a flight'}</h2></div><button type="button" onClick={() => setShowForm(false)}><X /></button></div><div className="form-grid"><label>Origin city<input name="origin_city" defaultValue={editing?.origin_city} required /></label><label>Origin code<input name="origin_code" defaultValue={editing?.origin_code} maxLength={3} required /></label><label>Destination city<input name="destination_city" defaultValue={editing?.destination_city} required /></label><label>Destination code<input name="destination_code" defaultValue={editing?.destination_code} maxLength={3} required /></label><label>Country<input name="destination_country" defaultValue={editing?.destination_country} required /></label><label>Airline<input name="airline" defaultValue={editing?.airline} required /></label><label>Airline code<input name="airline_code" defaultValue={editing?.airline_code} maxLength={3} required /></label><label>Price (USD)<input type="number" name="price" defaultValue={editing?.price} required /></label><label>Departure<input name="departure_time" defaultValue={editing?.departure_time} required /></label><label>Arrival<input name="arrival_time" defaultValue={editing?.arrival_time} required /></label><label>Duration<input name="duration" defaultValue={editing?.duration} required /></label><label>Seats<input type="number" name="seats_left" defaultValue={editing?.seats_left ?? 9} required /></label><label className="wide-field">Stopover cities (comma separated)<input name="stopover_cities" defaultValue={editing?.stopover_cities ?? ''} placeholder="e.g. Cairo, Nairobi - leave empty for non-stop" /></label><label className="wide-field">Destination image URL<input name="image_url" defaultValue={editing?.image_url} placeholder="Paste a landscape image URL" /></label></div><button className="primary-button" type="submit">{editing ? 'Save changes' : 'Create flight'}</button></form></div>}</div>
+        {tab === 'overview' && <><div className="metric-grid"><Metric icon={<BarChart3 />} label="Total revenue" value={money(revenue)} trend="+18.4%" /><Metric icon={<Ticket />} label="Confirmed bookings" value={String(bookings.length)} trend="+12.8%" /><Metric icon={<Plane />} label="Active flights" value={String(flights.filter((flight) => flight.active).length)} trend="+4 routes" /><Metric icon={<Users />} label="Travellers" value={String(bookings.reduce((sum, booking) => sum + booking.passengers, 0))} trend="This month" /></div><div className="admin-panels"><section className="panel"><div className="panel-heading"><div><span className="eyebrow coral"><span /> Latest activity</span><h2>Recent bookings</h2></div><button className="link-button" onClick={() => setTab('bookings')}>View all <ArrowRight size={16} /></button></div>{bookings.slice(0, 4).map((booking) => <BookingLine key={booking.id} booking={booking} />)}{bookings.length === 0 && <div className="empty-small">No bookings yet. Your next traveller will appear here.</div>}</section><section className="panel performance"><div className="panel-heading"><div><span className="eyebrow coral"><span /> Route pulse</span><h2>Top destinations</h2></div></div>{flights.slice(0, 5).map((flight, index) => <div className="route-bar" key={flight.id}><span>{flight.destination_city}</span><div><i style={{ width: `${84 - index * 12}%` }} /></div><b>{84 - index * 12}%</b></div>)}</section></div></>}{tab === 'flights' && <section className="panel full-panel"><div className="panel-heading"><div><span className="eyebrow coral"><span /> Inventory control</span><h2>Flight inventory</h2><p>Manage routes visible in the customer search. Toggle approval to publish or unpublish flights.</p></div><button className="primary-button small-button" onClick={() => { setEditing(null); setShowForm(true); }}><Plus size={17} /> Simulate flight</button></div><div className="table-wrap"><table><thead><tr><th>Route</th><th>Airline</th><th>Schedule</th><th>Fare</th><th>Seats</th><th>Approved</th><th /></tr></thead><tbody>{flights.map((flight) => <tr key={flight.id}><td><strong>{flight.origin_code} → {flight.destination_code}</strong><small>{flight.origin_city} to {flight.destination_city}</small></td><td>{flight.airline}</td><td>{flight.departure_time} · {flight.duration}<small>{flight.stopover_cities ? 'Via ' + flight.stopover_cities : 'Non-stop'}</small></td><td><strong>{money(flight.price)}</strong></td><td><span className={flight.seats_left < 5 ? 'warning-chip' : 'success-chip'}>{flight.seats_left} left</span></td><td><button className={`approval-toggle ${flight.approved ? 'approved' : 'pending'}`} onClick={() => void toggleApproval(flight)}>{flight.approved ? 'Approved' : 'Pending'}</button></td><td><div className="table-actions"><button onClick={() => { setEditing(flight); setShowForm(true); }}><Pencil size={15} /></button><button onClick={() => void removeFlight(flight.id)}><Trash2 size={15} /></button></div></td></tr>)}</tbody></table></div></section>}{tab === 'bookings' && (
+          <section className="panel full-panel">
+            <div className="panel-heading">
+              <div>
+                <span className="eyebrow coral"><span /> Traveller desk</span>
+                <h2>All bookings</h2>
+                <p>Review, update, and download e-tickets for approved flights.</p>
+              </div>
+            </div>
+            {cardNote && <div className="admin-save-note"><Check size={15} /> {cardNote}</div>}
+            <div className="bookings-grid">
+              {bookings.map((booking) => (
+                <div className="booking-card" key={booking.id}>
+                  <span className="avatar">{booking.passenger_name.slice(0, 1).toUpperCase()}</span>
+                  <div className="booking-card-main">
+                    <span className="route-line">
+                      {booking.flights ? `${booking.flights.origin_city} → ${booking.flights.destination_city}` : 'Flight removed'}
+                      <small>REF {booking.booking_reference}</small>
+                    </span>
+                    <span className="meta-line">
+                      <span>{booking.passenger_name}</span>
+                      <span>{booking.passenger_email}</span>
+                      <span>{dateLabel(booking.travel_date)}</span>
+                    </span>
+                  </div>
+                  <div className="booking-card-side">
+                    <span className="amount">{money(Number(booking.total_amount))}</span>
+                    <span className={booking.status === 'confirmed' ? 'paid-chip' : 'warning-chip'}>
+                      {booking.status === 'confirmed' ? 'Paid' : 'Processing'}
+                    </span>
+                    <div className="card-icons">
+                      <ConfirmPayment
+                        confirmed={booking.status === 'confirmed'}
+                        onConfirm={() => void updateBooking(booking.id, 'confirmed')}
+                      />
+                      <ActionMenu
+                        iconOnly
+                        align="end"
+                        label="Download"
+                        title="Download documents"
+                        icon={<Download size={16} />}
+                        items={[
+                          { label: 'E-ticket PDF', icon: <FileText size={14} />, onSelect: () => void openETicketPdf(booking) },
+                          { label: 'E-ticket image', icon: <ImageIcon size={14} />, onSelect: () => void openETicket(booking) },
+                          { label: 'Boarding pass PDF', icon: <FileText size={14} />, onSelect: () => void openBoardingPassPdf(booking) },
+                          { label: 'Boarding pass image', icon: <ImageIcon size={14} />, onSelect: () => void openBoardingPassDoc(booking) },
+                          { label: 'Email to traveller', icon: <Send size={14} />, onSelect: () => void sendBookingEmail({ email: booking.passenger_email, name: booking.passenger_name, reference: booking.booking_reference, origin: booking.flights?.origin_city, destination: booking.flights?.destination_city, travelDate: booking.travel_date, seat: booking.seat_number ?? undefined, total: money(Number(booking.total_amount)) }).then((error) => { setCardNote(error ?? `Ticket ${booking.booking_reference} emailed to ${booking.passenger_email}.`); window.setTimeout(() => setCardNote(''), 5000); }) },
+                        ]}
+                      />
+                      <button className="card-icon" onClick={() => setEditingBooking(booking)} title="Modify this booking" aria-label="Modify this booking">
+                        <Pencil size={16} />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+        )}
+        {tab === 'bookings' && <ManifestManager bookings={bookings} onBookingsChange={onBookingsChange} />}{tab === 'travellers' && <AdminTravellers bookings={bookings} />}{tab === 'site' && isSuper(profile) && <AdminSite />}{tab === 'payments' && isSuper(profile) && <AdminPayments />}{tab === 'notifications' && isSuper(profile) && <AdminNotifications adminId={profile.user_id} />}{tab === 'team' && can(profile, 'team') && <AdminTeam me={profile} />}{tab === 'security' && <AdminSecurity me={profile} />}{editingBooking && <div className="modal-backdrop" onMouseDown={() => setEditingBooking(null)}><form className="modal" onSubmit={saveBooking} onMouseDown={(event) => event.stopPropagation()}><div className="modal-heading"><div><span className="eyebrow coral"><span /> Booking {editingBooking.booking_reference}</span><h2>Modify booking</h2></div><button type="button" onClick={() => setEditingBooking(null)}><X /></button></div><div className="form-grid"><label>Passenger name<input name="passenger_name" defaultValue={editingBooking.passenger_name} required /></label><label>Email<input type="email" name="passenger_email" defaultValue={editingBooking.passenger_email ?? ''} required /></label><label>Phone<input name="passenger_phone" defaultValue={editingBooking.passenger_phone ?? ''} /></label><label>Travel date<input type="date" name="travel_date" defaultValue={editingBooking.travel_date} required /></label><label>Seat<input name="seat_number" defaultValue={editingBooking.seat_number ?? ''} /></label><label>Total (USD)<input type="number" step="0.01" name="total_amount" defaultValue={Number(editingBooking.total_amount)} required /></label><label>Status<select name="status" defaultValue={editingBooking.status}><option value="confirmed">Confirmed</option><option value="pending">Pending</option><option value="cancelled">Cancelled</option></select></label></div><button className="primary-button" type="submit">Save changes</button></form></div>}{showForm && <div className="modal-backdrop" onMouseDown={() => setShowForm(false)}><form className="modal" onSubmit={saveFlight} onMouseDown={(event) => event.stopPropagation()}><div className="modal-heading"><div><span className="eyebrow coral"><span /> {editing ? 'Edit route' : 'New route'}</span><h2>{editing ? 'Update flight' : 'Simulate a flight'}</h2></div><button type="button" onClick={() => setShowForm(false)}><X /></button></div><div className="form-grid"><label>Origin city<input name="origin_city" defaultValue={editing?.origin_city} required /></label><label>Origin code<input name="origin_code" defaultValue={editing?.origin_code} maxLength={3} required /></label><label>Destination city<input name="destination_city" defaultValue={editing?.destination_city} required /></label><label>Destination code<input name="destination_code" defaultValue={editing?.destination_code} maxLength={3} required /></label><label>Country<input name="destination_country" defaultValue={editing?.destination_country} required /></label><label>Airline<input name="airline" defaultValue={editing?.airline} required /></label><label>Airline code<input name="airline_code" defaultValue={editing?.airline_code} maxLength={3} required /></label><label>Price (USD)<input type="number" name="price" defaultValue={editing?.price} required /></label><label>Departure<input name="departure_time" defaultValue={editing?.departure_time} required /></label><label>Arrival<input name="arrival_time" defaultValue={editing?.arrival_time} required /></label><label>Duration<input name="duration" defaultValue={editing?.duration} required /></label><label>Seats<input type="number" name="seats_left" defaultValue={editing?.seats_left ?? 9} required /></label><label className="wide-field">Stopover cities (comma separated)<input name="stopover_cities" defaultValue={editing?.stopover_cities ?? ''} placeholder="e.g. Cairo, Nairobi - leave empty for non-stop" /></label><label className="wide-field">Destination image URL<input name="image_url" defaultValue={editing?.image_url} placeholder="Paste a landscape image URL" /></label></div><button className="primary-button" type="submit">{editing ? 'Save changes' : 'Create flight'}</button></form></div>}</div>
       </div>
     </main>; }
 
@@ -526,7 +697,7 @@ function BoardingPass({ booking, onBack, onCheckInAgain }: { booking: Booking; o
   const origin = booking.flights?.origin_city ?? 'Origin';
   const destination = booking.flights?.destination_city ?? 'Destination';
   const qrPayload = `FLYERO|BP|${booking.booking_reference}|${booking.passenger_name}|${booking.travel_date}|SEAT:${booking.seat_number ?? '--'}|GROUP:${booking.boarding_group ?? '--'}`;
-  return <main className="boarding-page"><button className="back-link" onClick={onBack}>← Back to explore</button><div className="boarding-layout"><section><div className="eyebrow coral"><span /> Boarding pass ready</div><h1>You're checked in,<br /><em>traveller.</em></h1><p>Your boarding pass is ready to show at the airport. Print it or keep it on your phone.</p><DocumentDownloads booking={booking} kind="boarding" /><button className="outline-button" onClick={onCheckInAgain}>Check another booking</button></section><article className="boarding-pass"><div className="pass-top"><div className="pass-cover" style={{ backgroundImage: `url(${booking.flights?.image_url ?? ''})` }}><div className="pass-cover-inner"><div className="pass-brand">{BRAND_NAME}<span>.</span></div><span className="pass-badge">Verified boarding pass</span></div></div><div className="pass-ribbon"><span>Boarding pass</span><b>REF {booking.booking_reference}</b></div></div><div className="pass-body"><div className="pass-route"><div><small>From</small><strong>{origin.slice(0, 3).toUpperCase()}</strong><span>{origin}</span></div><Plane className="pass-plane" size={23} /><div className="pass-destination"><small>To</small><strong>{destination.slice(0, 3).toUpperCase()}</strong><span>{destination}</span></div></div><div className="pass-dash" /><div className="pass-info"><div><small>Passenger</small><strong>{booking.passenger_name}</strong></div><div><small>Date</small><strong>{dateLabel(booking.travel_date)}</strong></div><div><small>Flight</small><strong>{booking.booking_reference}</strong></div><div><small>Seat</small><strong>{booking.seat_number ?? '--'}</strong></div><div><small>Boarding</small><strong>Group {booking.boarding_group ?? '--'}</strong></div><div><small>Ticket</small><strong>{booking.ticket_number ?? '--'}</strong></div></div><div className="pass-qr"><img src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=0&data=${encodeURIComponent(qrPayload)}`} alt="Boarding pass QR code" /></div></div><div className="barcode">{Array.from({ length: 24 }, (_, index) => <i key={index} />)}</div><div className="pass-footer"><span>Arrive at the gate 45 minutes before departure.</span><span>Flyero</span></div></article></div></main>;
+  return <main className="boarding-page"><button className="back-link" onClick={onBack}>← Back to explore</button><div className="boarding-layout"><section><div className="eyebrow coral"><span /> Boarding pass ready</div><h1>You're checked in,<br /><em>traveller.</em></h1><p>Your boarding pass is ready to show at the airport. Print it or keep it on your phone.</p><DocumentDownloads booking={booking} kind="boarding" /><button className="outline-button checkin-again" onClick={onCheckInAgain}>Check another booking</button></section><article className="boarding-pass"><div className="pass-top"><div className="pass-cover" style={{ backgroundImage: `url(${booking.flights?.image_url ?? ''})` }}><div className="pass-cover-inner"><div className="pass-brand">{BRAND_NAME}<span>.</span></div><span className="pass-badge">Verified boarding pass</span></div></div><div className="pass-ribbon"><span>Boarding pass</span><b>REF {booking.booking_reference}</b></div></div><div className="pass-body"><div className="pass-route"><div><small>From</small><strong>{origin.slice(0, 3).toUpperCase()}</strong><span>{origin}</span></div><Plane className="pass-plane" size={23} /><div className="pass-destination"><small>To</small><strong>{destination.slice(0, 3).toUpperCase()}</strong><span>{destination}</span></div></div><div className="pass-dash" /><div className="pass-info"><div><small>Passenger</small><strong>{booking.passenger_name}</strong></div><div><small>Date</small><strong>{dateLabel(booking.travel_date)}</strong></div><div><small>Flight</small><strong>{booking.booking_reference}</strong></div><div><small>Seat</small><strong>{booking.seat_number ?? '--'}</strong></div><div><small>Boarding</small><strong>Group {booking.boarding_group ?? '--'}</strong></div><div><small>Ticket</small><strong>{booking.ticket_number ?? '--'}</strong></div></div><div className="pass-qr"><img src={`https://api.qrserver.com/v1/create-qr-code/?size=180x180&margin=0&data=${encodeURIComponent(qrPayload)}`} alt="Boarding pass QR code" /></div></div><div className="barcode">{Array.from({ length: 24 }, (_, index) => <i key={index} />)}</div><div className="pass-footer"><span>Arrive at the gate 45 minutes before departure.</span><span>Flyero</span></div></article></div></main>;
 }
 
 function exportManifest(bookings: Booking[]) { const headers = ['Reference', 'Passenger', 'Email', 'Phone', 'Route', 'Travel date', 'Passengers', 'Total', 'Status', 'Seat']; const rows = bookings.map((booking) => [booking.booking_reference, booking.passenger_name, booking.passenger_email, booking.passenger_phone ?? '', booking.flights ? `${booking.flights.origin_city} to ${booking.flights.destination_city}` : '', booking.travel_date, booking.passengers, booking.total_amount, booking.status, booking.seat_number ?? '']); const csv = [headers, ...rows].map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\n'); const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); link.download = `flyero-manifest-${new Date().toISOString().slice(0, 10)}.csv`; link.click(); URL.revokeObjectURL(link.href); }
@@ -534,6 +705,33 @@ function exportManifest(bookings: Booking[]) { const headers = ['Reference', 'Pa
 function ManifestManager({ bookings, onBookingsChange }: { bookings: Booking[]; onBookingsChange: (bookings: Booking[]) => void }) { const [editing, setEditing] = useState<string | null>(null); const [name, setName] = useState(''); const [email, setEmail] = useState(''); const save = async (booking: Booking) => { const { data } = await supabase.from('bookings').update({ passenger_name: name.trim(), passenger_email: email.trim() }).eq('id', booking.id).select('*, flights(origin_code, destination_code, origin_city, destination_city, airline, departure_time, arrival_time, stopover_cities, image_url)').maybeSingle(); if (data) onBookingsChange(bookings.map((item) => item.id === booking.id ? data as Booking : item)); setEditing(null); }; return <section className="panel full-panel manifest-panel"><div className="panel-heading"><div><span className="eyebrow coral"><span /> Manifest tools</span><h2>Passenger manifest</h2><p>Review traveller details, make corrections, or download the current manifest.</p></div><button className="outline-button" onClick={() => exportManifest(bookings)}>Export CSV</button></div><div className="manifest-list">{bookings.map((booking) => editing === booking.id ? <div className="manifest-edit" key={booking.id}><input value={name} onChange={(event) => setName(event.target.value)} /><input value={email} onChange={(event) => setEmail(event.target.value)} /><button className="primary-button small-button" onClick={() => void save(booking)}>Save</button><button className="back-link" onClick={() => setEditing(null)}>Cancel</button></div> : <div className="manifest-row" key={booking.id}><div><strong>{booking.passenger_name}</strong><small>{booking.passenger_email} · {booking.passenger_phone ?? 'No phone'}</small></div><span>{booking.seat_number ?? 'Seat pending'}</span><button className="outline-button small-button" onClick={() => { setEditing(booking.id); setName(booking.passenger_name); setEmail(booking.passenger_email); }}>Edit</button></div>)}</div></section>; }
 
 function Metric({ icon, label, value, trend }: { icon: React.ReactNode; label: string; value: string; trend: string }) { return <div className="metric-card"><span className="metric-icon">{icon}</span><small>{label}</small><strong>{value}</strong><span className="metric-trend">{trend}</span></div>; }
+function ConfirmPayment({ confirmed, onConfirm }: { confirmed: boolean; onConfirm: () => void }) {
+  const [asking, setAsking] = useState(false);
+
+  if (confirmed) {
+    return <span className="card-icon is-done" title="Payment confirmed"><Check size={16} /></span>;
+  }
+
+  if (asking) {
+    return (
+      <span className="card-icon-pair">
+        <button className="card-icon is-yes" title="Approve this payment" aria-label="Approve this payment" onClick={() => { setAsking(false); onConfirm(); }}>
+          <Check size={16} />
+        </button>
+        <button className="card-icon is-no" title="Leave this payment" aria-label="Leave this payment" onClick={() => setAsking(false)}>
+          <X size={16} />
+        </button>
+      </span>
+    );
+  }
+
+  return (
+    <button className="card-icon is-waiting" title="Confirm this payment" aria-label="Confirm this payment" onClick={() => setAsking(true)}>
+      <span className="waiting-dot" />
+    </button>
+  );
+}
+
 function BookingLine({ booking }: { booking: Booking }) { return <div className="booking-line"><span className="avatar">{booking.passenger_name.slice(0, 1).toUpperCase()}</span><div><strong>{booking.passenger_name}</strong><small>{booking.flights ? `${booking.flights.origin_city} → ${booking.flights.destination_city}` : 'Flight booking'}</small></div><b>{money(Number(booking.total_amount))}</b><span className={`status-dot ${booking.status}`}>{booking.status}</span></div>; }
 
 export default App;

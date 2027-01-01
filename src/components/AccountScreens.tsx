@@ -10,7 +10,7 @@ type AccountBooking = { id: string; booking_reference: string; passenger_name: s
 
 type AuthMode = 'signin' | 'signup';
 
-export function AuthScreen({ mode, onModeChange, onBack, onSuccess, site = DEFAULT_SITE }: { mode: AuthMode; onModeChange: (mode: AuthMode) => void; onBack: () => void; onSuccess: (user: User) => void; site?: SiteSettings }) {
+export function AuthScreen({ mode, onModeChange, onBack, onSuccess, site = DEFAULT_SITE, reason = '' }: { mode: AuthMode; onModeChange: (mode: AuthMode) => void; onBack: () => void; onSuccess: (user: User) => void; site?: SiteSettings; reason?: string }) {
   const supportEmail = site.support_email;
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -97,7 +97,7 @@ export function AuthScreen({ mode, onModeChange, onBack, onSuccess, site = DEFAU
           <h1>
             {mode === 'signin' ? <>Welcome back,<br />traveller.</> : <>Start your next<br />journey.</>}
           </h1>
-          <p>Save your trips, check in faster, and keep every boarding pass in one place.</p>
+          <p>{reason || 'Save your trips, check in faster, and keep every boarding pass in one place.'}</p>
           <div className="account-benefits">
             <span><ShieldCheck size={17} /> Secure booking history</span>
             <span><Plane size={17} /> Upcoming trips at a glance</span>
@@ -124,7 +124,76 @@ export function AuthScreen({ mode, onModeChange, onBack, onSuccess, site = DEFAU
   );
 }
 
-export function TripsScreen({ user, bookings, onBack, onCheckIn, onSignOut }: { user: User; bookings: AccountBooking[]; onBack: () => void; onCheckIn: () => void; onSignOut: () => void }) { const upcoming = bookings.filter((booking) => booking.travel_date >= new Date().toISOString().slice(0, 10)); return <main className="trips-page"><div className="trips-header"><div><button className="back-link" onClick={onBack}>← Back to explore</button><div className="eyebrow coral"><span /> My Flyero</div><h1>Your trips,<br />all together.</h1><p>{user.email}</p></div><button className="trips-signout" onClick={onSignOut} aria-label="Sign out" title="Sign out"><LogOut size={19} /></button></div><VerificationCard userId={user.id} /><NotificationInbox userId={user.id} /><div className="trip-tabs"><span className="active">Upcoming trips <b>{upcoming.length}</b></span><span>Past trips <b>{bookings.length - upcoming.length}</b></span></div>{bookings.length === 0 ? <div className="no-trips"><Plane size={30} /><h2>Your next adventure starts here.</h2><p>Search for a flight to see it appear in your trip list.</p><button className="primary-button" onClick={onBack}>Explore flights</button></div> : <div className="trip-list">{bookings.map((booking) => <article className="trip-card" key={booking.id}><div className="trip-route"><span><small>From</small><strong>{booking.flights?.origin_city ?? 'Origin'}</strong></span><ArrowRight size={18} /><span><small>To</small><strong>{booking.flights?.destination_city ?? 'Destination'}</strong></span></div><div className="trip-meta"><span><Clock3 size={15} /> {booking.travel_date}</span><span><strong>{booking.booking_reference}</strong></span><span>{booking.flights?.airline ?? 'Airline'}</span></div><div className="trip-status"><span className={`status-dot ${booking.status}`}>{booking.status}</span>{booking.checkin_status === 'checked_in' ? <span className="checked"><Check size={14} /> Checked in · seat {booking.seat_number}</span> : <button className="outline-button small-button" onClick={onCheckIn}>Check in</button>}</div></article>)}</div>}</main>; }
+const statusLabel = (status: string) => {
+  const value = status.toLowerCase();
+  if (value === 'confirmed') return 'Confirmed';
+  if (value === 'cancelled') return 'Cancelled';
+  return 'Processing';
+};
+
+export function TripsScreen({ user, bookings, onBack, onCheckIn, onSignOut }: { user: User; bookings: AccountBooking[]; onBack: () => void; onCheckIn: () => void; onSignOut: () => void }) {
+  const today = new Date().toISOString().slice(0, 10);
+  const upcoming = bookings.filter((booking) => booking.travel_date >= today);
+  const past = bookings.filter((booking) => booking.travel_date < today);
+  const [tab, setTab] = useState<'upcoming' | 'past' | 'all'>('upcoming');
+  const shown = tab === 'upcoming' ? upcoming : tab === 'past' ? past : bookings;
+
+  return (
+    <main className="trips-page">
+      <div className="trips-header">
+        <div>
+          <button className="back-link" onClick={onBack}>← Back to explore</button>
+          <div className="eyebrow coral"><span /> My Flyero</div>
+          <h1>Your trips,<br />all together.</h1>
+          <p>{user.email}</p>
+        </div>
+        <button className="trips-signout" onClick={onSignOut} aria-label="Sign out" title="Sign out"><LogOut size={19} /></button>
+      </div>
+      <VerificationCard userId={user.id} />
+      <NotificationInbox userId={user.id} />
+      <div className="trip-tabs" role="tablist">
+        <button role="tab" aria-selected={tab === 'upcoming'} className={tab === 'upcoming' ? 'active' : ''} onClick={() => setTab('upcoming')}>Upcoming trips <b>{upcoming.length}</b></button>
+        <button role="tab" aria-selected={tab === 'past'} className={tab === 'past' ? 'active' : ''} onClick={() => setTab('past')}>Past trips <b>{past.length}</b></button>
+        <button role="tab" aria-selected={tab === 'all'} className={tab === 'all' ? 'active' : ''} onClick={() => setTab('all')}>All trips <b>{bookings.length}</b></button>
+      </div>
+      {shown.length === 0 ? (
+        <div className="no-trips">
+          <Plane size={30} />
+          <h2>{tab === 'past' ? 'No trips behind you yet.' : tab === 'upcoming' ? 'Your next adventure starts here.' : 'Nothing booked yet.'}</h2>
+          <p>{tab === 'past' ? 'Flights you have already flown will be listed here.' : 'Search for a flight to see it appear in your trip list.'}</p>
+          <button className="primary-button" onClick={onBack}>Explore flights</button>
+        </div>
+      ) : (
+        <div className="trip-list">
+          {shown.map((booking) => (
+            <article className="trip-card" key={booking.id}>
+              <div className="trip-route">
+                <span><small>From</small><strong>{booking.flights?.origin_city ?? 'Origin'}</strong></span>
+                <ArrowRight size={18} />
+                <span><small>To</small><strong>{booking.flights?.destination_city ?? 'Destination'}</strong></span>
+              </div>
+              <div className="trip-meta">
+                <span><Clock3 size={15} /> {booking.travel_date}</span>
+                <span><strong>{booking.booking_reference}</strong></span>
+                <span>{booking.flights?.airline ?? 'Airline'}</span>
+              </div>
+              <div className="trip-status">
+                <span className={`status-dot ${booking.status}`}>
+                  {booking.status === 'confirmed' ? <Check size={13} /> : <ArrowRight size={13} />}
+                  {statusLabel(booking.status)}
+                </span>
+                {booking.checkin_status === 'checked_in'
+                  ? <span className="checked"><Check size={14} /> Checked in · seat {booking.seat_number}</span>
+                  : <button className="outline-button small-button" onClick={onCheckIn}>Check in</button>}
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </main>
+  );
+}
+
 
 export function AlertsScreen({ user, onBack }: { user: User; onBack: () => void }) {
   const [alerts, setAlerts] = useState<Array<{ id: string; origin_code: string; destination_code: string; departure_date: string; target_price: number; latest_price?: number | null }>>([]);

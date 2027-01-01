@@ -340,11 +340,11 @@ export default function VerifyPage() {
                 </div>
                 <div>
                   <dt>Booking status</dt>
-                  <dd>{ticket.status}</dd>
+                  <dd>{ticket.status === "confirmed" ? "Confirmed" : ticket.status === "cancelled" ? "Cancelled" : "Processing"}</dd>
                 </div>
                 <div>
                   <dt>Payment status</dt>
-                  <dd>{ticket.payment_status ?? "Not recorded"}</dd>
+                  <dd>{ticket.payment_status === "paid" ? "Paid" : ticket.payment_status ?? "Processing"}</dd>
                 </div>
                 <div>
                   <dt>Fare paid</dt>

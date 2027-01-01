@@ -10,6 +10,7 @@ export function ActionMenu({
   tone = 'default',
   align = 'end',
   title,
+  iconOnly = false,
 }: {
   label: string;
   icon?: ReactNode;
@@ -17,6 +18,7 @@ export function ActionMenu({
   tone?: 'default' | 'primary';
   align?: 'start' | 'end';
   title?: string;
+  iconOnly?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -41,15 +43,15 @@ export function ActionMenu({
     <div className={`action-menu ${open ? 'is-open' : ''}`} ref={wrap}>
       <button
         type="button"
-        className={`action-menu-trigger ${tone === 'primary' ? 'is-primary' : ''}`}
+        className={`action-menu-trigger ${tone === 'primary' ? 'is-primary' : ''} ${iconOnly ? 'is-icon' : ''}`}
         onClick={() => setOpen((value) => !value)}
         aria-haspopup="menu"
         aria-expanded={open}
         title={title ?? label}
       >
         {icon}
-        <span>{label}</span>
-        <ChevronDown size={14} className="action-menu-caret" />
+        {!iconOnly && <span>{label}</span>}
+        {!iconOnly && <ChevronDown size={14} className="action-menu-caret" />}
       </button>
       {open && (
         <div className={`action-menu-list align-${align}`} role="menu">
