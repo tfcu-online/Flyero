@@ -17,6 +17,7 @@ import { AdminPayments } from '@/components/AdminPayments';
 import { AdminNotifications } from '@/components/AdminNotifications';
 import { DEFAULT_SITE, fetchSiteSettings, sendBookingEmail, type SiteSettings } from '@/lib/site';
 import { SupportLauncher } from '@/components/SupportLauncher';
+import ScrollToggle from '@/components/ScrollToggle';
 import { can, fetchAdminProfile, isSuper, type AdminProfile } from '@/lib/admin';
 import type { User } from '@supabase/supabase-js';
 import { EnhancedCheckout } from '@/components/CheckoutFlow';
@@ -305,7 +306,7 @@ function App() {
       {view === 'contact' && <ContactPage email={site.support_email} phone={site.support_phone} />}
       {view === 'results' && <Results source={flightSource} flights={searchResults ?? (matchingFlights.length ? matchingFlights : flights)} origin={origin} destination={destination} query={query} setQuery={setQuery} onBack={() => setView('home')} onBook={startBooking} isLive={Boolean(searchResults)} isSearching={isSearching} travelDate={travelDate} />}
       {view === 'checkout' && selectedFlight && <EnhancedCheckout flight={selectedFlight} travelDate={travelDate} passengers={passengers} setTravelDate={setTravelDate} setPassengers={setPassengers} onSubmit={submitBooking} onBack={() => setView('results')} />}
-      {view === 'auth' && <AuthScreen mode={authMode} onModeChange={setAuthMode} onBack={() => setView('home')} onSuccess={completeAuth} />}
+      {view === 'auth' && <AuthScreen mode={authMode} onModeChange={setAuthMode} onBack={() => setView('home')} onSuccess={completeAuth} site={site} />}
       {view === 'admin' && adminProfile && !adminStage && <Admin flights={flights} bookings={bookings} profile={adminProfile} onBack={() => setView('home')} onFlightsChange={setFlights} onBookingsChange={setBookings} />}
       {view === 'admin' && adminProfile && adminStage && <AdminGate profile={adminProfile} mode={adminStage} onUnlocked={() => { sessionStorage.setItem(unlockKey(adminProfile.user_id), '1'); setAdminStage(null); }} onExit={() => setView('home')} />}
       {view === 'checkin' && <CheckIn onBack={() => setView('home')} onComplete={(booking) => { setCheckedBooking(booking); setView('boarding'); }} />}
@@ -355,6 +356,7 @@ function App() {
           </div>
         </footer>
       )}
+      <ScrollToggle />
     </div>
   );
 }

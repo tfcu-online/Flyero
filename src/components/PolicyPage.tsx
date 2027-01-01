@@ -1,11 +1,15 @@
+import { useEffect, useState } from "react";
 import { Plane } from "lucide-react";
+import { DEFAULT_SITE, fetchSiteSettings, type SiteSettings } from "@/lib/site";
+import ScrollToggle from "@/components/ScrollToggle";
 
 type Section = { heading: string; body: string[] };
-type Policy = { slug: string; title: string; updated: string; intro: string; sections: Section[] };
+type Policy = { slug: string; title: string; short: string; updated: string; intro: string; sections: Section[] };
 
 export const policies: Policy[] = [
   {
     slug: "privacy",
+    short: "Privacy",
     title: "Privacy Policy",
     updated: "31 December 2026",
     intro:
@@ -49,7 +53,7 @@ export const policies: Policy[] = [
       {
         heading: "Your rights",
         body: [
-          "You may request a copy of your data, ask us to correct inaccurate details, ask us to delete data we no longer need, or object to processing based on legitimate interest. Write to privacy@flyero.example and we will respond within thirty days.",
+          "You may request a copy of your data, ask us to correct inaccurate details, ask us to delete data we no longer need, or object to processing based on legitimate interest. Write to {email} and we will respond within thirty days.",
         ],
       },
       {
@@ -62,6 +66,7 @@ export const policies: Policy[] = [
   },
   {
     slug: "terms",
+    short: "Terms",
     title: "Terms of Service",
     updated: "31 December 2026",
     intro:
@@ -112,6 +117,7 @@ export const policies: Policy[] = [
   },
   {
     slug: "refunds",
+    short: "Refunds",
     title: "Refund and Cancellation Policy",
     updated: "31 December 2026",
     intro:
@@ -152,6 +158,7 @@ export const policies: Policy[] = [
   },
   {
     slug: "cookies",
+    short: "Cookies",
     title: "Cookie Policy",
     updated: "31 December 2026",
     intro:
@@ -179,6 +186,7 @@ export const policies: Policy[] = [
   },
   {
     slug: "baggage",
+    short: "Baggage",
     title: "Baggage Policy",
     updated: "31 December 2026",
     intro:
@@ -212,6 +220,7 @@ export const policies: Policy[] = [
   },
   {
     slug: "accessibility",
+    short: "Accessibility",
     title: "Accessibility Statement",
     updated: "31 December 2026",
     intro:
@@ -232,7 +241,7 @@ export const policies: Policy[] = [
       {
         heading: "Assistance",
         body: [
-          "If you need a document in a different format, or you need help completing a booking, contact access@flyero.example and we will respond within five working days.",
+          "If you need a document in a different format, or you need help completing a booking, contact {email} and we will respond within five working days.",
         ],
       },
     ],
@@ -248,9 +257,22 @@ export function policyFromPath(pathname: string) {
 }
 
 export default function PolicyPage({ slug }: { slug?: string }) {
+  const [site, setSite] = useState<SiteSettings>(DEFAULT_SITE);
   const policy = slug
     ? (policies.find((item) => item.slug === slug) ?? policies[0])
     : policyFromPath(window.location.pathname);
+
+  useEffect(() => {
+    let live = true;
+    void fetchSiteSettings().then((settings) => {
+      if (live) setSite(settings);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  const fill = (text: string) => text.replace(/\{email\}/g, site.support_email);
 
   return (
     <div className="policy-page">
@@ -285,20 +307,42 @@ export default function PolicyPage({ slug }: { slug?: string }) {
           <p className="policy-eyebrow">Legal</p>
           <h1>{policy.title}</h1>
           <p className="policy-updated">Last updated {policy.updated}</p>
-          <p className="policy-intro">{policy.intro}</p>
+          <p className="policy-intro">{fill(policy.intro)}</p>
           {policy.sections.map((section) => (
             <section key={section.heading}>
               <h2>{section.heading}</h2>
               {section.body.map((paragraph) => (
-                <p key={paragraph.slice(0, 40)}>{paragraph}</p>
+                <p key={paragraph.slice(0, 40)}>{fill(paragraph)}</p>
               ))}
             </section>
           ))}
-          <p className="policy-foot">
-            Questions about this policy? Write to legal@flyero.example.
-          </p>
+          <p className="policy-foot">Questions about this policy? Write to {fill("{email}")}.</p>
         </article>
       </div>
+
+      <footer className="policy-footer">
+        <div className="policy-footer-inner">
+          <div className="policy-footer-brand">
+            <strong>
+              {site.site_name}
+              <span className="brand-dot">.</span>
+            </strong>
+            <p>{site.tagline}</p>
+          </div>
+          <div className="policy-footer-contact">
+            <a href={`mailto:${site.support_email}`}>{site.support_email}</a>
+            <a href={`tel:${site.support_phone.replace(/[^+\d]/g, "")}`}>{site.support_phone}</a>
+          </div>
+        </div>
+        <nav className="policy-footer-legal">
+          {policies.map((item) => (
+            <a key={item.slug} href={`/policies/${item.slug}`}>
+              {item.short}
+            </a>
+          ))}
+        </nav>
+      </footer>
+      <ScrollToggle />
     </div>
   );
 }

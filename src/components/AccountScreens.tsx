@@ -3,13 +3,15 @@ import { ArrowRight, Bell, Check, Clock3, LogIn, Mail, Plane, RefreshCw, ShieldC
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
 import { hasSupportChat, openSupportChat } from '@/lib/tawk';
+import { DEFAULT_SITE, type SiteSettings } from '@/lib/site';
 import { NotificationInbox, VerificationCard } from '@/components/TravellerExtras';
 
 type AccountBooking = { id: string; booking_reference: string; passenger_name: string; passenger_email: string; travel_date: string; total_amount: number; status: string; checkin_status?: string; seat_number?: string | null; flights?: { origin_city: string; destination_city: string; airline: string } | null };
 
 type AuthMode = 'signin' | 'signup';
 
-export function AuthScreen({ mode, onModeChange, onBack, onSuccess }: { mode: AuthMode; onModeChange: (mode: AuthMode) => void; onBack: () => void; onSuccess: (user: User) => void }) {
+export function AuthScreen({ mode, onModeChange, onBack, onSuccess, site = DEFAULT_SITE }: { mode: AuthMode; onModeChange: (mode: AuthMode) => void; onBack: () => void; onSuccess: (user: User) => void; site?: SiteSettings }) {
+  const supportEmail = site.support_email;
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [forgotMode, setForgotMode] = useState(false);
@@ -77,8 +79,8 @@ export function AuthScreen({ mode, onModeChange, onBack, onSuccess }: { mode: Au
                 Start live chat
               </button>
             )}
-            <a className="outline-button" href="mailto:support@flyero365.com?subject=Password%20reset%20request">Email support</a>
-            <p className="account-support">support@flyero365.com</p>
+            <a className="outline-button" href={`mailto:${supportEmail}?subject=Password%20reset%20request`}>Email support</a>
+            <p className="account-support">{supportEmail}</p>
             <button type="button" className="account-switch" onClick={() => setForgotMode(false)}>Back to sign in</button>
           </div>
         </div>
