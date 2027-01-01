@@ -1014,3 +1014,76 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 
 .trip-airline { display: inline-flex; align-items: center; gap: 8px; }
 .trip-airline .mini-logo { width: 30px; height: 24px; border: 1px solid #dae2ee; }
+
+/* Payment groups: the speed of each route is the thing people compare, so it gets colour. */
+.speed-chip.fastest { background: linear-gradient(90deg, #e01f2f, #ff9a3b); color: #fff; border: 0; text-transform: none; letter-spacing: .01em; animation: speed-pulse 2.4s ease-in-out infinite; }
+.speed-chip.fast { background: linear-gradient(90deg, #1d7a4f, #2fbf7a); color: #f2fff9; border: 0; text-transform: none; letter-spacing: .01em; }
+.speed-chip.slow { background: linear-gradient(90deg, #274fc0, #4a6fd8); color: #eef3ff; border: 0; text-transform: none; letter-spacing: .01em; }
+@keyframes speed-pulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(224, 31, 47, .45); }
+  55% { box-shadow: 0 0 0 6px rgba(224, 31, 47, 0); }
+}
+@media (prefers-reduced-motion: reduce) { .speed-chip.fastest { animation: none; } }
+
+.payment-details { display: grid; gap: 11px; padding: 12px; border-radius: 12px; background: #070e1e; border: 1px solid #22345a; }
+.payment-account { display: grid; gap: 4px; margin: 0; }
+.payment-account small { font-size: 11px; color: #9fb0d6; }
+.payment-account code { font-size: 12.5px; color: #e7edf9; word-break: break-all; background: #0b1733; border: 1px solid #22345a; border-radius: 8px; padding: 7px 9px; }
+.payment-hint { margin: 0; font-size: 11.5px; color: #b6c3da; line-height: 1.5; }
+.payment-pick-hint { margin: 10px 0 0; font-size: 12px; color: #97a4c0; }
+.txid-field { display: grid; gap: 5px; }
+.txid-field > span { font-size: 10.5px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #9fb0d6; }
+.txid-field input { background: #0b1733; border: 1px solid #22345a; border-radius: 9px; padding: 10px 12px; color: #eef3ff; font-size: 13px; font-family: inherit; }
+.txid-field input::placeholder { color: #6d7fa3; }
+.txid-field input:focus { outline: 0; border-color: #e01f2f; box-shadow: 0 0 0 3px rgba(224, 31, 47, .18); }
+.txid-field small { font-size: 11px; color: #8fa1c7; line-height: 1.5; }
+.txid-link { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; color: #ff8b90; text-decoration: none; }
+.txid-link:hover { text-decoration: underline; }
+
+/* Mileage credit */
+.mileage-redeem { display: flex; align-items: center; gap: 13px; padding: 15px; border-radius: 14px; border: 1px dashed #c9d4e6; background: #f7f9ff; cursor: pointer; }
+.mileage-redeem.locked { opacity: .72; cursor: not-allowed; }
+.mileage-redeem.chosen { border-style: solid; border-color: #e01f2f; background: #fff5f5; }
+.mileage-redeem input { accent-color: #e01f2f; flex: none; }
+.mileage-redeem svg { color: #e01f2f; flex: none; }
+.mileage-redeem strong { display: block; font-size: 13.5px; color: #0f1b34; }
+.mileage-redeem small { display: block; font-size: 12px; color: #5a6b86; margin-top: 3px; line-height: 1.5; }
+.mileage-covered { display: flex; gap: 8px; align-items: center; margin: 0; padding: 13px 15px; border-radius: 12px; background: #0d3b2a; color: #c9f5e1; font-size: 12.5px; font-weight: 600; }
+.summary-earn { display: inline-flex; gap: 6px; align-items: center; margin-top: 9px; font-size: 11.5px; color: #2c896f; font-weight: 700; }
+.summary-mileage-row b { color: #2c896f; }
+.meta-line .meta-txid { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px; color: #0f1b34; background: #eef3ff; border: 1px solid #d7deea; border-radius: 6px; padding: 2px 6px; }
+.meta-line .meta-mileage { font-size: 10.5px; font-weight: 800; color: #1d7a4f; }
+.meta-line .meta-method { text-transform: capitalize; font-size: 10.5px; color: #5a6b86; }
+
+/* Cabin map: twenty rows need their own scroll so the form stays short on a phone. */
+.seat-map { max-height: 372px; overflow-y: auto; padding-right: 4px; scrollbar-width: thin; }
+
+/* Mileage card on the traveller profile */
+.mileage-card { display: flex; align-items: center; gap: 18px; padding: 20px 22px; border-radius: 18px; background: linear-gradient(135deg, #0b1733, #16233f); color: #fff; margin-bottom: 18px; }
+.mileage-card-icon { width: 48px; height: 48px; border-radius: 14px; display: grid; place-items: center; background: rgba(224, 31, 47, .16); color: #ff7b83; flex: none; }
+.mileage-card-copy { flex: 1; min-width: 0; }
+.mileage-card-copy small { display: block; font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase; color: #8fa1c7; font-weight: 800; }
+.mileage-card-copy strong { display: block; font-size: 26px; font-weight: 800; letter-spacing: -.02em; margin-top: 4px; }
+.mileage-card-copy p { margin: 6px 0 0; font-size: 12px; color: #a9b8d2; line-height: 1.55; }
+.mileage-editor { display: flex; align-items: center; gap: 6px; }
+.mileage-editor input { width: 88px; border: 1px solid #d7deea; border-radius: 8px; padding: 6px 8px; font-size: 12px; font-family: inherit; }
+.mileage-editor button { border: 0; border-radius: 8px; padding: 6px 10px; font-size: 11px; font-weight: 800; background: #0f1b34; color: #fff; cursor: pointer; }
+.mileage-editor button:disabled { opacity: .45; cursor: default; }
+
+/* ---------- Booking card actions ---------- */
+/* Stacked so a long passenger line never runs under the buttons. */
+.card-icons { flex-direction: column; align-items: flex-end; gap: 8px; }
+.danger-chip { display: inline-flex; align-items: center; gap: 5px; color: #ad4548; background: #fee7e8; border: 1px solid #f6d4d6; border-radius: 99px; padding: 4px 10px; font-size: 10px; font-weight: 700; }
+.booking-verify button.verify-yes { border-color: #bfe6cd; background: #f1fbf4; color: #1c7c45; }
+.booking-verify button.verify-yes:hover { border-color: #1c7c45; background: #e2f7ea; color: #126336; }
+.booking-verify button.verify-no { border-color: #f6d4d6; background: #fdf1f2; color: #c0392b; }
+.booking-verify button.verify-no:hover { border-color: #c0392b; background: #fbe3e5; color: #a02c20; }
+.booking-verify button.verify-cancel { border-color: #e2e7f0; background: #f8fafd; color: #475569; }
+.booking-verify button.verify-cancel:hover { border-color: #94a3b8; background: #eef2f8; color: #1e293b; }
+@media (max-width: 720px) {
+  .booking-card { grid-template-columns: auto minmax(0, 1fr); }
+  .booking-card-side { grid-column: 1 / -1; justify-items: end; }
+}
+.booking-card-main .route-line, .booking-card-main .meta-line { min-width: 0; }
+.booking-card-main .meta-line > span { min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+.booking-card-main .meta-txid { white-space: normal; word-break: break-all; }

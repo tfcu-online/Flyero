@@ -103,14 +103,44 @@ export type Traveller = {
   status: string;
   verification_status: string;
   created_at: string | null;
+  mileage_credits?: number | null;
 };
 
 export async function listTravellers(): Promise<Traveller[]> {
-  const { data } = await supabase
+  const columns = 'id, email, full_name, phone, status, verification_status, created_at';
+  const withMileage = await supabase
     .from('profiles')
-    .select('id, email, full_name, phone, status, verification_status, created_at')
+    .select(`${columns}, mileage_credits`)
     .order('created_at', { ascending: false });
+  if (!withMileage.error) return (withMileage.data as Traveller[]) ?? [];
+  const { data } = await supabase.from('profiles').select(columns).order('created_at', { ascending: false });
   return (data as Traveller[]) ?? [];
+}
+
+/** Mileage credits a traveller has banked. Missing column reads as zero. */
+export async function getMileageCredits(userId: string): Promise<number> {
+  const { data, error } = await supabase.from('profiles').select('mileage_credits').eq('id', userId).maybeSingle();
+  if (error) return 0;
+  return Math.max(0, Number((data as { mileage_credits?: number } | null)?.mileage_credits ?? 0));
+}
+
+export async function setMileageCredits(userId: string, credits: number): Promise<string | null> {
+  const { error } = await supabase
+    .from('profiles')
+    .update({ mileage_credits: Math.max(0, Math.round(credits)) })
+    .eq('id', userId);
+  return error?.message ?? null;
+}
+
+export async function addMileageByEmail(email: string, delta: number): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, mileage_credits')
+    .ilike('email', email)
+    .maybeSingle();
+  if (error || !data) return error?.message ?? 'Traveller not found';
+  const current = Number((data as { mileage_credits?: number }).mileage_credits ?? 0);
+  return setMileageCredits(String((data as { id: string }).id), current + delta);
 }
 
 export async function setTravellerStatus(id: string, status: string, reason?: string): Promise<string | null> {

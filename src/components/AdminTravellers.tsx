@@ -10,6 +10,7 @@ import {
   removeTraveller,
   reviewVerification,
   setTravellerStatus,
+  setMileageCredits,
   setTravellerVerified,
   type Traveller,
   sendBookingEmail,
@@ -22,6 +23,7 @@ export function AdminTravellers({ bookings = [] }: { bookings?: Booking[] }) {
   const [query, setQuery] = useState('');
   const [note, setNote] = useState('');
   const [busyId, setBusyId] = useState('');
+  const [mileageDraft, setMileageDraft] = useState<Record<string, string>>({});
 
   const load = async () => {
     const [list, pending] = await Promise.all([listTravellers(), listVerificationRequests()]);
@@ -65,7 +67,7 @@ export function AdminTravellers({ bookings = [] }: { bookings?: Booking[] }) {
         <div className="table-wrap">
           <table>
             <thead>
-              <tr><th>Traveller</th><th>Joined</th><th>Trips</th><th>Status</th><th>Verification</th><th /></tr>
+              <tr><th>Traveller</th><th>Joined</th><th>Trips</th><th>Mileage</th><th>Status</th><th>Verification</th><th /></tr>
             </thead>
             <tbody>
               {filtered.map((person) => (
@@ -117,6 +119,32 @@ export function AdminTravellers({ bookings = [] }: { bookings?: Booking[] }) {
                     })()}
                   </td>
                   <td>
+                    <div className="mileage-editor">
+                      <input
+                        type="number"
+                        min={0}
+                        step={500}
+                        aria-label={`Mileage credit for ${person.full_name || person.email || 'traveller'}`}
+                        value={mileageDraft[person.id] ?? String(person.mileage_credits ?? 0)}
+                        onChange={(event) => setMileageDraft((current) => ({ ...current, [person.id]: event.target.value }))}
+                      />
+                      <button
+                        disabled={busyId === person.id || mileageDraft[person.id] === undefined}
+                        onClick={() => void act(
+                          person.id,
+                          async () => {
+                            const error = await setMileageCredits(person.id, Number(mileageDraft[person.id] ?? 0));
+                            if (!error) setMileageDraft((current) => { const next = { ...current }; delete next[person.id]; return next; });
+                            return error;
+                          },
+                          'Mileage credit updated.',
+                        )}
+                      >
+                        Save
+                      </button>
+                    </div>
+                  </td>
+                  <td>
                     <span className={person.status === 'active' ? 'success-chip' : 'warning-chip'}>{person.status}</span>
                   </td>
                   <td>
@@ -152,7 +180,7 @@ export function AdminTravellers({ bookings = [] }: { bookings?: Booking[] }) {
                 </tr>
               ))}
               {filtered.length === 0 && (
-                <tr><td colSpan={6}><small>No traveller accounts yet.</small></td></tr>
+                <tr><td colSpan={7}><small>No traveller accounts yet.</small></td></tr>
               )}
             </tbody>
           </table>

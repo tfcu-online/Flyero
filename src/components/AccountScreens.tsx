@@ -1,11 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { ArrowRight, Bell, Check, Clock3, LogIn, Mail, Plane, RefreshCw, ShieldCheck, UserPlus, LogOut } from 'lucide-react';
+import { ArrowRight, Bell, Check, Clock3, Gauge, LogIn, Mail, Plane, RefreshCw, ShieldCheck, UserPlus, LogOut } from 'lucide-react';
 import type { User } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabase';
+import { getMileageCredits } from '@/lib/site';
 import { hasSupportChat, openSupportChat } from '@/lib/tawk';
 import { DEFAULT_SITE, type SiteSettings } from '@/lib/site';
 import { NotificationInbox, VerificationCard } from '@/components/TravellerExtras';
 import { AirlineLogo } from '@/components/AirlineLogo';
+import { MILEAGE_PER_BOOKING, milesLabel } from '@/lib/mileage';
 
 type AccountBooking = { id: string; booking_reference: string; passenger_name: string; passenger_email: string; travel_date: string; total_amount: number; status: string; checkin_status?: string; seat_number?: string | null; flights?: { origin_city: string; destination_city: string; airline: string; airline_code?: string | null } | null };
 
@@ -132,6 +134,26 @@ const statusLabel = (status: string) => {
   return 'Waiting';
 };
 
+function MileageCard({ userId }: { userId: string }) {
+  const [credits, setCredits] = useState<number | null>(null);
+
+  useEffect(() => { void getMileageCredits(userId).then(setCredits); }, [userId]);
+
+  return (
+    <div className="mileage-card">
+      <span className="mileage-card-icon"><Gauge size={22} /></span>
+      <div className="mileage-card-copy">
+        <small>Mileage credit</small>
+        <strong>{credits === null ? '—' : milesLabel(credits)}</strong>
+        <p>
+          Every completed booking adds {MILEAGE_PER_BOOKING} mileage. When your balance covers a route's
+          distance, you can book that flight with mileage instead of paying.
+        </p>
+      </div>
+    </div>
+  );
+}
+
 export function TripsScreen({ user, bookings, onBack, onCheckIn, onSignOut }: { user: User; bookings: AccountBooking[]; onBack: () => void; onCheckIn: () => void; onSignOut: () => void }) {
   const today = new Date().toISOString().slice(0, 10);
   const upcoming = bookings.filter((booking) => booking.travel_date >= today);
@@ -150,6 +172,7 @@ export function TripsScreen({ user, bookings, onBack, onCheckIn, onSignOut }: { 
         </div>
         <button className="trips-signout" onClick={onSignOut} aria-label="Sign out" title="Sign out"><LogOut size={19} /></button>
       </div>
+      <MileageCard userId={user.id} />
       <VerificationCard userId={user.id} />
       <NotificationInbox userId={user.id} />
       <div className="trip-tabs" role="tablist">
