@@ -221,9 +221,11 @@ The console is unlocked for 30 minutes by `src/lib/adminSession.ts` (localStorag
 console is open) rather than for a single tab, so admins can browse the site and come back. Signing out
 clears the unlock.
 
-Booking cards in the Bookings tab stack three icon actions vertically on the right, under the amount:
-verify (a pulsing dot while the booking waits, a tick once confirmed), Download and Modify. Verify opens
-a panel with Verify, Reject and Cancel booking, the same in-card pattern the Download menu uses. Modify
+Booking cards in the Bookings tab keep a floating disc of three dots at the bottom-right corner, under
+the amount chip. It is absolutely positioned so the card keeps the height its text needs. Tapping it
+opens a floating panel with the verify (a pulsing dot while the booking waits, a tick once confirmed),
+Download and Modify icons; picking one closes the panel and opens that action's own panel inside the
+card, the pattern the Download menu established. Verify opens Verify, Reject and Cancel booking. Modify
 opens the booking editor modal, which also edits gender and the carrier (the carrier lives on the flight
 row, so that edit writes to `flights`). Document actions in the Travellers table are grouped behind the
 same `ActionMenu`. `AdminSearch` is an icon that opens a field on tap, because the old always-visible

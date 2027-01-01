@@ -920,7 +920,6 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .flight-airline .flight-sub span + span::before { content: '·'; margin-right: 10px; color: #c2cad8; }
 
 /* ---------- Icon-only actions on admin booking cards ---------- */
-.card-icons { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }
 .card-icon {
   width: 34px; height: 34px; display: inline-grid; place-items: center; padding: 0; cursor: pointer;
   border: 1px solid #d7deea; border-radius: 10px; background: #ffffff; color: #334155;
@@ -1071,8 +1070,22 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .mileage-editor button:disabled { opacity: .45; cursor: default; }
 
 /* ---------- Booking card actions ---------- */
-/* Stacked so a long passenger line never runs under the buttons. */
-.card-icons { flex-direction: column; align-items: flex-end; gap: 8px; }
+/* The kebab and its icon list float, so the card keeps the height its text needs. */
+.booking-card-side { position: relative; }
+.card-menu { position: absolute; right: 4px; top: calc(100% + 2px); z-index: 7; display: flex; flex-direction: column; align-items: flex-end; }
+/* A floating disc that hangs off the card corner, so the card keeps its own height. */
+.card-menu-toggle {
+  width: 30px; height: 30px; display: grid; place-items: center; padding: 0; cursor: pointer;
+  border: 1px solid #e2e7f0; border-radius: 50%; background: #ffffff; color: #64748b;
+  box-shadow: 0 6px 16px rgba(34, 57, 92, .14);
+  transition: background .18s, color .18s, border-color .18s, box-shadow .18s;
+}
+.card-menu-toggle:hover, .card-menu-toggle.is-open { background: #f1f5fc; border-color: #c9d4ec; color: #1d2b48; box-shadow: 0 8px 20px rgba(34, 57, 92, .2); }
+.card-menu-icons {
+  position: absolute; top: 36px; right: 0; display: grid; gap: 8px; padding: 8px;
+  background: #ffffff; border: 1px solid #e2e7f0; border-radius: 14px;
+  box-shadow: 0 14px 30px rgba(34, 57, 92, .18);
+}
 .danger-chip { display: inline-flex; align-items: center; gap: 5px; color: #ad4548; background: #fee7e8; border: 1px solid #f6d4d6; border-radius: 99px; padding: 4px 10px; font-size: 10px; font-weight: 700; }
 .booking-verify button.verify-yes { border-color: #bfe6cd; background: #f1fbf4; color: #1c7c45; }
 .booking-verify button.verify-yes:hover { border-color: #1c7c45; background: #e2f7ea; color: #126336; }

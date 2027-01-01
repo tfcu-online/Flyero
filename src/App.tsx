@@ -3,7 +3,7 @@ import {
   ArrowRight, ArrowUpDown, BadgeCheck, BarChart3, Briefcase, CalendarDays, Check, ChevronDown,
   CircleHelp, Clock3, Globe2, LayoutDashboard, LogIn, Mail, Menu, Phone, Plane, QrCode, Search,
   ShieldCheck, Sparkles, Ticket, Users, X, MapPin, Plus, Pencil, Trash2, UserRound, FileText,
-  Settings, CreditCard, Bell, Send, Radio, Download, Image as ImageIcon, Ban
+  Settings, CreditCard, Bell, Send, Radio, Download, Image as ImageIcon, Ban, MoreVertical
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { BRAND_NAME } from '@/config';
@@ -577,7 +577,7 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = previous; };
-  }, [adminMenu]); const [cardMenu, setCardMenu] = useState<{ id: string; kind: 'docs' | 'verify' } | null>(null);
+  }, [adminMenu]); const [cardMenu, setCardMenu] = useState<{ id: string; kind: 'menu' | 'docs' | 'verify' } | null>(null);
   useEffect(() => { if (!cardMenu) return; const close = () => setCardMenu(null);
     document.addEventListener('mousedown', close);
     return () => document.removeEventListener('mousedown', close); }, [cardMenu]);
@@ -698,34 +698,57 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
                     <span className={booking.status === 'confirmed' ? 'paid-chip' : booking.status === 'pending' ? 'warning-chip' : 'danger-chip'}>
                       {booking.status === 'confirmed' ? 'Verified' : booking.status === 'rejected' ? 'Rejected' : booking.status === 'cancelled' ? 'Cancelled' : 'Waiting'}
                     </span>
-                    <div className="card-icons">
+                    <div className={`card-menu ${cardMenu?.id === booking.id && cardMenu.kind === 'menu' ? 'is-open' : ''}`}>
                       <button
-                        className={`card-icon ${cardMenu?.id === booking.id && cardMenu.kind === 'verify' ? 'is-open' : ''} ${booking.status === 'confirmed' ? 'is-done' : booking.status === 'pending' ? 'is-waiting' : 'is-no'}`}
-                        title="Verify this booking"
-                        aria-label="Verify this booking"
-                        aria-expanded={cardMenu?.id === booking.id && cardMenu.kind === 'verify'}
+                        className={`card-menu-toggle ${cardMenu?.id === booking.id && cardMenu.kind === 'menu' ? 'is-open' : ''}`}
+                        title="Booking actions"
+                        aria-label="Booking actions"
+                        aria-expanded={cardMenu?.id === booking.id && cardMenu.kind === 'menu'}
                         onClick={(event) => {
                           event.stopPropagation();
-                          setCardMenu(cardMenu?.id === booking.id && cardMenu.kind === 'verify' ? null : { id: booking.id, kind: 'verify' });
+                          setCardMenu(cardMenu?.id === booking.id && cardMenu.kind === 'menu' ? null : { id: booking.id, kind: 'menu' });
                         }}
                       >
-                        {booking.status === 'pending' ? <span className="waiting-dot" /> : booking.status === 'confirmed' ? <Check size={16} /> : <X size={16} />}
+                        <MoreVertical size={18} />
                       </button>
-                      <button
-                        className={`card-icon ${cardMenu?.id === booking.id && cardMenu.kind === 'docs' ? 'is-open' : ''}`}
-                        title="Download documents"
-                        aria-label="Download documents"
-                        aria-expanded={cardMenu?.id === booking.id && cardMenu.kind === 'docs'}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setCardMenu(cardMenu?.id === booking.id && cardMenu.kind === 'docs' ? null : { id: booking.id, kind: 'docs' });
-                        }}
-                      >
-                        <Download size={16} />
-                      </button>
-                      <button className="card-icon" onClick={() => setEditingBooking(booking)} title="Modify this booking" aria-label="Modify this booking">
-                        <Pencil size={16} />
-                      </button>
+                      {cardMenu?.id === booking.id && cardMenu.kind === 'menu' && (
+                        <div className="card-menu-icons" onMouseDown={(event) => event.stopPropagation()}>
+                          <button
+                            className={`card-icon ${booking.status === 'confirmed' ? 'is-done' : booking.status === 'pending' ? 'is-waiting' : 'is-no'}`}
+                            title="Verify this booking"
+                            aria-label="Verify this booking"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setCardMenu({ id: booking.id, kind: 'verify' });
+                            }}
+                          >
+                            {booking.status === 'pending' ? <span className="waiting-dot" /> : booking.status === 'confirmed' ? <Check size={16} /> : <X size={16} />}
+                          </button>
+                          <button
+                            className="card-icon"
+                            title="Download documents"
+                            aria-label="Download documents"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setCardMenu({ id: booking.id, kind: 'docs' });
+                            }}
+                          >
+                            <Download size={16} />
+                          </button>
+                          <button
+                            className="card-icon"
+                            title="Modify this booking"
+                            aria-label="Modify this booking"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setCardMenu(null);
+                              setEditingBooking(booking);
+                            }}
+                          >
+                            <Pencil size={16} />
+                          </button>
+                        </div>
+                      )}
                     </div>
                   </div>
                   {cardMenu?.id === booking.id && cardMenu.kind === 'verify' && (
