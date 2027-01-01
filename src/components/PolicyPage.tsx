@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Plane } from "lucide-react";
 import { DEFAULT_SITE, fetchSiteSettings, type SiteSettings } from "@/lib/site";
 import ScrollToggle from "@/components/ScrollToggle";
+import { SupportLauncher } from "@/components/SupportLauncher";
 
 type Section = { heading: string; body: string[] };
 type Policy = { slug: string; title: string; short: string; updated: string; intro: string; sections: Section[] };
@@ -343,6 +344,7 @@ export default function PolicyPage({ slug }: { slug?: string }) {
         </nav>
       </footer>
       <ScrollToggle />
+      <SupportLauncher />
     </div>
   );
 }

@@ -6,6 +6,7 @@ type TawkApi = {
   showWidget?: () => void;
   hideWidget?: () => void;
   isChatMaximized?: () => boolean;
+  onLoad?: () => void;
   onChatMaximized?: () => void;
   onChatMinimized?: () => void;
   onChatHidden?: () => void;
@@ -20,43 +21,80 @@ declare global {
 
 export const hasSupportChat = Boolean(TAWK_PROPERTY_ID);
 
+const listeners = new Set<(open: boolean) => void>();
+let requested = false;
+let watchdogStarted = false;
+
+/** The chat opens only when a real tap calls this. */
 export function openSupportChat() {
   const api = window.Tawk_API;
   if (!api?.maximize) return false;
+  requested = true;
+  api.showWidget?.();
   api.maximize();
   return true;
+}
+
+export function resetSupportChatRequest() {
+  requested = false;
+}
+
+function attachHandlers(api: TawkApi) {
+  api.onChatMaximized = () => listeners.forEach((listener) => listener(true));
+  api.onChatMinimized = () => {
+    requested = false;
+    api.hideWidget?.();
+    listeners.forEach((listener) => listener(false));
+  };
+  api.onChatHidden = () => {
+    requested = false;
+    listeners.forEach((listener) => listener(false));
+  };
+}
+
+/**
+ * tawk.to can open itself: auto-open, greeting and attention prompts, and it
+ * re-shows its own launcher after a minimize. Until the visitor taps our
+ * launcher, keep the widget closed and hidden.
+ */
+function startWatchdog() {
+  if (watchdogStarted) return;
+  watchdogStarted = true;
+  window.setInterval(() => {
+    const api = window.Tawk_API;
+    if (!api) return;
+    attachHandlers(api);
+    if (requested) return;
+    api.hideWidget?.();
+    if (api.isChatMaximized?.()) api.minimize?.();
+  }, 600);
 }
 
 /** Runs `listener` whenever the tawk window opens or closes so callers can hide their own launcher. */
 export function watchSupportChat(listener: (open: boolean) => void) {
   if (!TAWK_PROPERTY_ID) return () => {};
-  let stopped = false;
+  listeners.add(listener);
 
   const attach = () => {
     const api = window.Tawk_API;
-    if (!api || stopped) return false;
-    api.onChatMaximized = () => listener(true);
-    api.onChatMinimized = () => {
-      listener(false);
-      api.hideWidget?.();
-    };
-    api.onChatHidden = () => listener(false);
+    if (!api) return false;
+    attachHandlers(api);
     return true;
   };
 
   if (!attach()) {
     let attempts = 0;
     const id = window.setInterval(() => {
-      if (attach() || ++attempts > 60) window.clearInterval(id);
+      if (attach() || ++attempts > 120) window.clearInterval(id);
     }, 250);
     return () => {
-      stopped = true;
+      listeners.delete(listener);
       window.clearInterval(id);
     };
   }
 
   return () => {
-    stopped = true;
+    listeners.delete(listener);
   };
 }
 
@@ -65,6 +103,13 @@ export function loadTawkChat() {
   window.Tawk_API = window.Tawk_API ?? {};
   window.Tawk_LoadStart = new Date();
 
+  window.Tawk_API.onLoad = () => {
+    const api = window.Tawk_API;
+    api?.hideWidget?.();
+    api?.minimize?.();
+    startWatchdog();
+  };
+
   const script = document.createElement('script');
   script.id = 'tawk-script';
   script.async = true;
@@ -72,4 +117,5 @@ export function loadTawkChat() {
   script.charset = 'UTF-8';
   script.setAttribute('crossorigin', '*');
   document.head.appendChild(script);
+  startWatchdog();
 }

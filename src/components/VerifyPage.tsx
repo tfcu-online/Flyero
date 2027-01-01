@@ -10,6 +10,7 @@ import {
   X,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { SupportLauncher } from "@/components/SupportLauncher";
 
 type Verification = {
   reference: string;
@@ -424,6 +425,7 @@ export default function VerifyPage() {
           </div>
         </div>
       )}
+      <SupportLauncher />
     </div>
   );
 }

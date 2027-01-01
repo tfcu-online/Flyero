@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MessageCircle } from 'lucide-react';
-import { hasSupportChat, watchSupportChat } from '@/lib/tawk';
+import { hasSupportChat, openSupportChat, watchSupportChat } from '@/lib/tawk';
 
 const IDLE_MS = 5000;
 
@@ -24,22 +24,6 @@ export function SupportLauncher() {
 
   useEffect(() => {
     if (!hasSupportChat) return;
-    // tawk.to draws its own launcher; hide it so this smaller one is the only entry point.
-    let attempts = 0;
-    const id = window.setInterval(() => {
-      const api = window.Tawk_API;
-      if (api?.hideWidget) {
-        api.hideWidget();
-        window.clearInterval(id);
-        return;
-      }
-      if (++attempts > 40) window.clearInterval(id);
-    }, 250);
-    return () => window.clearInterval(id);
-  }, []);
-
-  useEffect(() => {
-    if (!hasSupportChat) return;
     return watchSupportChat((open) => setChatOpen(open));
   }, []);
 
@@ -56,9 +40,7 @@ export function SupportLauncher() {
   if (!hasSupportChat || chatOpen) return null;
 
   const open = () => {
-    const api = window.Tawk_API;
-    api?.showWidget?.();
-    api?.maximize?.();
+    openSupportChat();
     reveal();
   };
 
