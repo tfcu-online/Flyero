@@ -181,7 +181,13 @@ New bookings are inserted with `status: 'pending'`. Nothing has been paid at tha
 surface labels it **Waiting** (`statusLabel` in `AccountScreens.tsx`, the admin chip in `App.tsx`, the
 checkout summary badge); it becomes **processing** once the flight is booked and **confirmed** when an
 admin approves the payment. The e-ticket is issued after that approval. Approving a booking in
-the admin Bookings tab sets it to `confirmed` and emails the traveller. Payment speed labels come from
+the admin Bookings tab sets it to `confirmed` and emails the traveller.
+
+Submitting a booking still lands the traveller on the boarding pass screen (`view === 'boarding'`) with
+their pass card, as it always did: `submitBooking` issues a boarding group and ticket number with the
+insert, so the card is complete the moment it renders. The pending payment notice sits over the pass
+and says the e-ticket follows confirmation. Both extra columns fall back with `payment_txid` and
+`mileage_used` when a database has not run the migration, so a booking is never lost. Payment speed labels come from
 `payment_methods.speed` / `speed_rank`: crypto (BTC, USDT, ETH) is **Fastest**, Chime, Venmo, card and
 mobile money are **Fast**, and bank transfer is **Up to 3 days**. The chips are rendered by
 `paymentSpeed()` from `src/lib/site.ts` at checkout, on the Contact page and in the admin payments list.
