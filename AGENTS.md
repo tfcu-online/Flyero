@@ -211,13 +211,16 @@ taller than the old 768 x 312 ATB strip and has room for the detail grid.
 Both documents share one layout, and only differ in the size variables each sets on `.flydoc`
 (`--port-size`, `--time-size`, `--name-size`, `--qr-size`, `--grid-gap`, `--body-pad`, and so on), so a
 change to the sheet in `baseCss` reaches both. The parts, in order: navy photo header with the brand,
-the yellow verified badge (with its darker gold base strip) and the reference on one right-aligned row,
+the yellow verified badge (with its darker gold base strip) alone on the right of the header row (the
+reference is deliberately not printed in the header),
 the title (E-TICKET / BOARDING PASS, e-ticket also carries the "Issued by Flyero" line), the
 red-magenta-purple-blue gradient rule, a sheet with the faint boarding photo behind the route card and
-QR column, the passenger strip with the green CONFIRMED tick, the three-column detail grid (the
-e-ticket adds a third row and the terms block), and the red footer strip whose notice must stay on one
-line between the logo and the plane icon. The e-ticket detail grid sits under a full-width rule and the
-terms block has no rule above it, matching the signed-off sample.
+passenger strip with the green CONFIRMED tick, the three-column detail grid (the e-ticket adds a third
+row and the terms block), the QR block at the foot of the sheet with its SCAN TO VERIFY caption, and the
+red footer strip whose notice must stay on one line between the logo and the plane icon. The route card
+runs the full content width because the QR no longer sits beside it. The e-ticket vertical rhythm is measured off the signed-off sample: header 177px, gradient band 18px,
+flight card from 240px, passenger strip at 520px, grid rows 70px apart, terms block just above the
+footer. The terms block has no rule above it.
 
 Documents are rendered one at a time: `serialise()` queues them because the CSS is embedded in the
 markup and two documents sharing the DOM would bleed styles into each other.

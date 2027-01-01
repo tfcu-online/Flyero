@@ -81,7 +81,7 @@ const ETICKET_WIDTH = 794;
 const ETICKET_HEIGHT = 1123;
 // IATA ATB boarding pass stock is 203.2 x 82.55 mm (8 x 3.25 in) — a 2.46:1 card.
 const BOARDING_WIDTH = 768;
-const BOARDING_HEIGHT = 476;
+const BOARDING_HEIGHT = 580;
 
 const footerNotice =
   "Arrive at the airport 2 hours before departure · Gate closes 30 minutes before boarding";
@@ -183,8 +183,7 @@ export function buildDocumentHtml(
     .flydoc .sheet:after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(250, 251, 255, .68) 0%, rgba(240, 245, 253, .86) 100%); }
     .flydoc .sheet > * { position: relative; z-index: 1; }
     .flydoc .body { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: flex-start; gap: var(--sheet-gap, 22px); padding: var(--body-pad, 22px 34px 10px); }
-    .flydoc .top-row { display: grid; grid-template-columns: 1fr var(--qr-col, 226px); gap: var(--qr-gap, 30px); align-items: start; }
-    .flydoc .route { border: 1px solid #e2e8f5; background: rgba(255, 255, 255, .78); padding: var(--route-pad, 22px 24px); }
+    .flydoc .route { border: 1px solid #e2e8f5; background: rgba(255, 255, 255, .78); padding: var(--route-pad, 30px 24px); margin-bottom: var(--route-gap, 0); }
     .flydoc .route .ports { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; }
     .flydoc .route .port b { display: block; font-size: var(--port-size, 26px); font-weight: 800; color: #0b1736; line-height: 1; letter-spacing: -0.6px; }
     .flydoc .route .port span { display: block; font-size: var(--port-city, 11px); color: #6b7a95; margin-top: 3px; }
@@ -197,9 +196,9 @@ export function buildDocumentHtml(
     .flydoc .route .times b { display: block; font-size: var(--time-size, 30px); font-weight: 800; color: #0b1736; line-height: 1.1; margin-top: 3px; }
     .flydoc .route .times span { display: block; font-size: var(--date-size, 10px); letter-spacing: 0.6px; color: #4d5b75; margin-top: 2px; }
     .flydoc .route .meta { display: flex; justify-content: space-between; gap: 10px; margin-top: var(--meta-gap, 14px); padding-top: 12px; border-top: 1px solid #eef2fa; font-size: var(--meta-size, 10px); letter-spacing: 1.1px; text-transform: uppercase; color: #5b6a86; }
-    .flydoc .qr-col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
-    .flydoc .qr-col .qr { width: var(--qr-size, 218px); height: var(--qr-size, 218px); }
-    .flydoc .qr-col small { font-size: 8px; letter-spacing: 1px; text-transform: uppercase; color: #7b88a1; text-align: center; }
+    .flydoc .foot-qr { margin-top: auto; padding-top: 8px; display: flex; align-items: center; justify-content: center; gap: 14px; }
+    .flydoc .foot-qr .qr { width: var(--qr-size, 150px); height: var(--qr-size, 150px); }
+    .flydoc .foot-qr small { font-size: 8px; letter-spacing: 1px; text-transform: uppercase; color: #7b88a1; text-align: center; }
     .flydoc .passenger { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: var(--pax-pad, 12px 0 10px); color: #101d3d; border-bottom: 1px solid #e2e8f5; }
     .flydoc .passenger small { display: block; font-size: var(--label-size, 9px); letter-spacing: 1.6px; text-transform: uppercase; color: #6b7a95; }
     .flydoc .passenger .name { display: block; margin-top: 4px; font-size: var(--name-size, 31px); font-weight: 800; letter-spacing: -0.5px; color: #0b1736; line-height: 1.15; }
@@ -231,8 +230,8 @@ export function buildDocumentHtml(
       .flydoc {
         width: ${BOARDING_WIDTH}px; height: ${BOARDING_HEIGHT}px; border-radius: 22px;
         --port-size: 22px; --port-city: 9.5px; --time-size: 24px; --date-size: 9px; --meta-size: 8.5px;
-        --label-size: 7.5px; --value-size: 10.5px; --name-size: 23px; --qr-size: 128px; --qr-col: 140px;
-        --route-pad: 11px 14px; --times-gap: 9px; --meta-gap: 9px; --pax-pad: 8px 0 7px;
+        --label-size: 7.5px; --value-size: 10.5px; --name-size: 23px; --qr-size: 80px;
+        --route-pad: 11px 14px; --route-gap: 0; --times-gap: 9px; --meta-gap: 9px; --pax-pad: 8px 0 7px;
         --grid-gap: 7px 14px; --grid-pad: 4px; --sheet-gap: 9px; --body-pad: 13px 22px 16px; --qr-gap: 20px;
       }
       .flydoc .head { border-radius: 22px 22px 0 0; display: block; position: relative; background-image: url('${esc(photo)}'); background-size: cover; background-position: center; color: #fff; padding: 15px 22px 14px; }
@@ -252,36 +251,34 @@ export function buildDocumentHtml(
     <div class="head">
       <div class="head-top">
         <span class="brand"><img class="brand-logo" src="${esc(brandMark())}" style="width:21px;height:21px" /><span class="word">Flyero<span class="dot">.</span></span></span>
-        <span class="head-right"><span class="badge">${esc(badge)}</span><span class="ref">REF ${esc(booking.booking_reference)}</span></span>
+        <span class="head-right"><span class="badge">${esc(badge)}</span></span>
       </div>
       <h1>${esc(title)}</h1>
     </div>
     <div class="rule"></div>
     <div class="sheet">
       <div class="body">
-        <div class="top-row">
-          <div class="route">
-            <div class="ports">
-              <div class="port"><b>${esc(originCode)}</b><span>${esc(origin)}</span></div>
-              <i class="flightpath"></i>
-              <div class="port right"><b>${esc(destinationCode)}</b><span>${esc(destination)}</span></div>
-            </div>
-            <div class="times">
-              <div class="time"><small>Departure</small><b>${esc(departureTime)}</b><span>${esc(compactDate(booking.travel_date))}</span></div>
-              <div class="time right"><small>Arrival</small><b>${esc(arrivalTime)}</b><span>${esc(compactDate(landingDate))}</span></div>
-            </div>
-            <div class="meta"><span>Flight time ${esc(booking.flights?.duration ?? "--")}</span><span>${esc(stopsCell)}</span></div>
+        <div class="route">
+          <div class="ports">
+            <div class="port"><b>${esc(originCode)}</b><span>${esc(origin)}</span></div>
+            <i class="flightpath"></i>
+            <div class="port right"><b>${esc(destinationCode)}</b><span>${esc(destination)}</span></div>
           </div>
-          <div class="qr-col">
-            <img class="qr" src="${esc(qrDataUrl)}" />
-            <small>Scan to verify</small>
+          <div class="times">
+            <div class="time"><small>Departure</small><b>${esc(departureTime)}</b><span>${esc(compactDate(booking.travel_date))}</span></div>
+            <div class="time right"><small>Arrival</small><b>${esc(arrivalTime)}</b><span>${esc(compactDate(landingDate))}</span></div>
           </div>
+          <div class="meta"><span>Flight time ${esc(booking.flights?.duration ?? "--")}</span><span>${esc(stopsCell)}</span></div>
         </div>
         <div class="passenger">
           <div><small>Passenger</small><span class="name">${esc(booking.passenger_name)}</span></div>
           ${statusChip("Confirmed", 16, "light")}
         </div>
         <div class="grid">${boardingCells}</div>
+        <div class="foot-qr">
+          <img class="qr" src="${esc(qrDataUrl)}" />
+          <small>Scan to verify</small>
+        </div>
       </div>
     </div>
     ${footerBar(9.5, 18, 42)}
@@ -313,8 +310,11 @@ export function buildDocumentHtml(
     <style>
       ${baseCss}
       /* A4 paper: square corners, no card rounding. */
-      .flydoc { width: ${ETICKET_WIDTH}px; height: ${ETICKET_HEIGHT}px; border-radius: 0; --grid-gap: 26px 20px; }
-      .flydoc .head { display: block; position: relative; background-image: url('${esc(photo)}'); background-size: cover; background-position: center; color: #fff; padding: 26px 34px 24px; min-height: 214px; }
+      .flydoc {
+        width: ${ETICKET_WIDTH}px; height: ${ETICKET_HEIGHT}px; border-radius: 0;
+        --grid-gap: 28px 20px; --body-pad: 45px 34px 10px; --route-gap: 43px; --pax-pad: 16px 0 14px; --qr-size: 100px;
+      }
+      .flydoc .head { display: block; position: relative; background-image: url('${esc(photo)}'); background-size: cover; background-position: center; color: #fff; padding: 20px 34px 20px; min-height: 177px; }
       .flydoc .head:before { content: ''; position: absolute; inset: 0; background: linear-gradient(112deg, rgba(6, 16, 44, 0.96) 20%, rgba(9, 26, 74, 0.9) 62%, rgba(12, 40, 110, 0.78)); }
       .flydoc .head > * { position: relative; }
       .flydoc .head-top { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
@@ -322,13 +322,13 @@ export function buildDocumentHtml(
       .flydoc .head-right { display: flex; align-items: center; gap: 14px; }
       .flydoc .head .badge { font-size: 10.5px; padding: 8px 18px; }
       .flydoc .head .ref { font-size: 15px; font-weight: 800; letter-spacing: 1.8px; color: #ffffff; white-space: nowrap; line-height: 1; display: inline-flex; align-items: center; }
-      .flydoc .head-title { display: flex; align-items: center; gap: 20px; margin-top: 26px; }
+      .flydoc .head-title { display: flex; align-items: center; gap: 20px; margin-top: 22px; }
       .flydoc .head h1 { margin: 0; font-size: 54px; line-height: 1; font-weight: 800; letter-spacing: -1.4px; text-transform: uppercase; }
       .flydoc .head p { margin: 14px 0 0; font-size: 12.5px; letter-spacing: 0.5px; color: #cfd9f2; }
-      .flydoc .rule { height: 8px; }
+      .flydoc .rule { height: 18px; }
       .flydoc .status b { font-size: 13px; }
       .flydoc .passenger .status { align-items: center; }
-      .flydoc .terms { flex: none; margin: 14px 34px 16px; padding-top: 12px; text-align: justify; }
+      .flydoc .terms { flex: none; margin: 14px 34px 32px; padding-top: 12px; text-align: justify; }
       .flydoc .terms h2 { margin: 0 0 10px; font-size: 11px; font-weight: 800; letter-spacing: 1.7px; text-transform: uppercase; color: #0b1736; }
       .flydoc .terms ul { margin: 0; padding-left: 16px; list-style: disc outside; }
       .flydoc .terms li::marker { color: #8a97ae; }
@@ -338,37 +338,35 @@ export function buildDocumentHtml(
     <div class="head">
       <div class="head-top">
         <span class="brand"><img class="brand-logo" src="${esc(brandMark())}" style="width:24px;height:24px" /><span class="word">Flyero<span class="dot">.</span></span></span>
-        <span class="head-right"><span class="badge">${esc(badge)}</span><span class="ref">REF ${esc(booking.booking_reference)}</span></span>
+        <span class="head-right"><span class="badge">${esc(badge)}</span></span>
       </div>
       <div class="head-title"><h1>${esc(title)}</h1></div>
-      <p>Issued by Flyero &middot; Electronic document ${esc(booking.booking_reference)}</p>
+      <p>Issued by Flyero &middot; Electronic document</p>
     </div>
     <div class="rule"></div>
     <div class="sheet">
     <div class="body">
-      <div class="top-row">
-        <div class="route">
-          <div class="ports">
-            <div class="port"><b>${esc(originCode)}</b><span>${esc(origin)}</span></div>
-            <i class="flightpath"></i>
-            <div class="port right"><b>${esc(destinationCode)}</b><span>${esc(destination)}</span></div>
-          </div>
-          <div class="times">
-            <div class="time"><small>Departure</small><b>${esc(departureTime)}</b><span>${esc(compactDate(booking.travel_date))}</span></div>
-            <div class="time right"><small>Arrival</small><b>${esc(arrivalTime)}</b><span>${esc(compactDate(landingDate))}</span></div>
-          </div>
-          <div class="meta"><span>Flight time ${esc(booking.flights?.duration ?? "--")}</span><span>${esc(stopsCell)}</span></div>
+      <div class="route">
+        <div class="ports">
+          <div class="port"><b>${esc(originCode)}</b><span>${esc(origin)}</span></div>
+          <i class="flightpath"></i>
+          <div class="port right"><b>${esc(destinationCode)}</b><span>${esc(destination)}</span></div>
         </div>
-        <div class="qr-col">
-          <img class="qr" src="${esc(qrDataUrl)}" />
-          <small>Scan to verify</small>
+        <div class="times">
+          <div class="time"><small>Departure</small><b>${esc(departureTime)}</b><span>${esc(compactDate(booking.travel_date))}</span></div>
+          <div class="time right"><small>Arrival</small><b>${esc(arrivalTime)}</b><span>${esc(compactDate(landingDate))}</span></div>
         </div>
+        <div class="meta"><span>Flight time ${esc(booking.flights?.duration ?? "--")}</span><span>${esc(stopsCell)}</span></div>
       </div>
       <div class="passenger">
         <div><small>Passenger</small><span class="name">${esc(booking.passenger_name)}</span></div>
         ${statusChip("Confirmed", 20, "light")}
       </div>
       <div class="grid">${cells}</div>
+      <div class="foot-qr">
+        <img class="qr" src="${esc(qrDataUrl)}" />
+        <small>Scan to verify</small>
+      </div>
     </div>
     <div class="terms"><h2>Conditions of carriage and disclaimers</h2><ul>${terms}</ul></div>
     </div>
