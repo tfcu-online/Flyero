@@ -1101,14 +1101,17 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 
 /* ---------- Booking card actions ---------- */
 /* The kebab and its icon list float, so the card keeps the height its text needs. */
-.card-menu { position: absolute; right: 12px; bottom: 10px; z-index: 7; display: flex; }
+.card-menu { position: absolute; right: 14px; bottom: 10px; z-index: 7; display: flex; }
+/* Three bare red dots, the way the desk asked for them: no disc, no border, no shadow. */
 .card-menu-toggle {
-  width: 30px; height: 30px; display: grid; place-items: center; padding: 0; cursor: pointer;
-  border: 1px solid #e2e7f0; border-radius: 50%; background: #ffffff; color: #64748b;
-  box-shadow: 0 6px 16px rgba(34, 57, 92, .14);
-  transition: background .18s, color .18s, border-color .18s, box-shadow .18s;
+  width: 30px; height: 34px; display: grid; place-content: center; gap: 4px; padding: 0; cursor: pointer;
+  border: 0; background: none; color: #e01f2f;
+  transition: opacity .18s, transform .18s;
 }
-.card-menu-toggle:hover, .card-menu-toggle.is-open { background: #f1f5fc; border-color: #c9d4ec; color: #1d2b48; box-shadow: 0 8px 20px rgba(34, 57, 92, .2); }
+.card-menu-toggle .dot { width: 5px; height: 5px; border-radius: 50%; background: currentColor; display: block; }
+.card-menu-toggle:hover { opacity: .75; }
+.card-menu-toggle:active { transform: scale(.94); }
+.card-menu-toggle.is-open { opacity: 1; color: #b3121c; }
 .card-menu-icons {
   position: absolute; right: 36px; bottom: 0; display: flex; gap: 5px; padding: 5px;
   background: #ffffff; border: 1px solid #e2e7f0; border-radius: 14px;

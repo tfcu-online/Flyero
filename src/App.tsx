@@ -3,7 +3,7 @@ import {
   ArrowRight, ArrowUpDown, BadgeCheck, BarChart3, Briefcase, CalendarDays, Check, ChevronDown,
   Globe2, LayoutDashboard, LogIn, Mail, Menu, Phone, Plane, QrCode, Search,
   ShieldCheck, Sparkles, Ticket, Users, X, MapPin, Plus, Pencil, Trash2, UserRound, FileText,
-  Settings, CreditCard, Bell, Send, Radio, Download, Image as ImageIcon, Ban, MoreVertical
+  Settings, CreditCard, Bell, Send, Radio, Download, Image as ImageIcon, Ban
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { BRAND_NAME } from '@/config';
@@ -599,9 +599,18 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = previous; };
   }, [adminMenu]); const [cardMenu, setCardMenu] = useState<{ id: string; kind: 'menu' | 'docs' | 'verify' } | null>(null);
-  useEffect(() => { if (!cardMenu) return; const close = () => setCardMenu(null);
-    document.addEventListener('mousedown', close);
-    return () => document.removeEventListener('mousedown', close); }, [cardMenu]);
+  useEffect(() => {
+    if (!cardMenu) return;
+    const onDown = (event: MouseEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.closest('.card-menu, .booking-docs, .booking-verify')) return;
+      setCardMenu(null);
+    };
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setCardMenu(null); };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
+  }, [cardMenu]);
   const [showForm, setShowForm] = useState(false); const [editing, setEditing] = useState<Flight | null>(null); const [editingBooking, setEditingBooking] = useState<Booking | null>(null); const [cardNote, setCardNote] = useState(''); const revenue = bookings.reduce((sum, booking) => sum + Number(booking.total_amount), 0); const saveFlight = async (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); const form = new FormData(event.currentTarget); const stopoverList = String(form.get('stopover_cities') ?? '').split(',').map((city) => city.trim()).filter(Boolean); const payload = { origin_code: String(form.get('origin_code')), origin_city: String(form.get('origin_city')), destination_code: String(form.get('destination_code')), destination_city: String(form.get('destination_city')), destination_country: String(form.get('destination_country')), airline: String(form.get('airline')), airline_code: String(form.get('airline_code')), departure_time: String(form.get('departure_time')), arrival_time: String(form.get('arrival_time')), duration: String(form.get('duration')), price: Number(form.get('price')), seats_left: Number(form.get('seats_left')), image_url: String(form.get('image_url')) || cityImages.london, featured: false, active: true, cabin: 'Economy',
     stopover_cities: stopoverList.join(', ') || null,
     stops: stopoverList.length ? stopoverList.length + ' stop' + (stopoverList.length > 1 ? 's' : '') : 'Non-stop' }; if (editing) { const { data } = await supabase.from('flights').update(payload).eq('id', editing.id).select().maybeSingle(); if (data) onFlightsChange(flights.map((flight) => flight.id === editing.id ? data as Flight : flight)); } else { const { data } = await supabase.from('flights').insert(payload).select().maybeSingle(); if (data) onFlightsChange([...flights, data as Flight]); } setEditing(null); setShowForm(false); }; const saveBooking = async (event: FormEvent<HTMLFormElement>) => {
@@ -735,7 +744,9 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
                           setCardMenu(cardMenu?.id === booking.id && cardMenu.kind === 'menu' ? null : { id: booking.id, kind: 'menu' });
                         }}
                       >
-                        <MoreVertical size={18} />
+                        <i className="dot" />
+                        <i className="dot" />
+                        <i className="dot" />
                       </button>
                       {cardMenu?.id === booking.id && cardMenu.kind === 'menu' && (
                         <div className="card-menu-icons" onMouseDown={(event) => event.stopPropagation()}>
