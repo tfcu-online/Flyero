@@ -199,6 +199,8 @@ export type AppNotification = {
   body: string;
   audience: string;
   created_at: string;
+  scheduled_at?: string | null;
+  sent_at?: string | null;
 };
 
 export async function listAllNotifications(): Promise<AppNotification[]> {
@@ -227,6 +229,27 @@ export async function sendNotification(input: {
     }
   }
   return null;
+}
+
+/** True when the database has the scheduling columns the editor can use. */
+export async function notificationsSupportScheduling(): Promise<boolean> {
+  const { error } = await supabase.from('notifications').select('scheduled_at, sent_at').limit(1);
+  return !error;
+}
+
+export async function updateNotification(
+  id: string,
+  patch: { title: string; body: string; audience: string; scheduledAt?: string | null; scheduled: boolean },
+): Promise<string | null> {
+  const base = { title: patch.title, body: patch.body, audience: patch.audience };
+  const full = patch.scheduled
+    ? { ...base, scheduled_at: patch.scheduledAt ?? null, sent_at: null }
+    : { ...base, scheduled_at: null, sent_at: new Date().toISOString() };
+  const { error } = await supabase.from('notifications').update(full).eq('id', id);
+  if (!error) return null;
+  // Older databases have no scheduling columns; keep the text edits rather than failing the save.
+  const { error: fallback } = await supabase.from('notifications').update(base).eq('id', id);
+  return fallback?.message ?? (patch.scheduled ? 'Saved the text, but this database cannot store a send date yet.' : null);
 }
 
 export async function deleteNotification(id: string): Promise<string | null> {

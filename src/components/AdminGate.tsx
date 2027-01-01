@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import QRCode from 'qrcode';
 import { ArrowRight, KeyRound, ShieldCheck, Smartphone } from 'lucide-react';
 import { checkTotpCode, otpauthUrl, startTotpEnrolment, type AdminProfile } from '@/lib/admin';
+import { ADMIN_SESSION_MINUTES } from '@/lib/adminSession';
 
 type Props = {
   profile: AdminProfile;
@@ -70,7 +71,7 @@ export function AdminGate({ profile, mode, onUnlocked, onExit }: Props) {
         <p className="gate-copy">
           {mode === 'enrol'
             ? 'Scan the code with Google Authenticator, Authy or any TOTP app, then type the six digits it shows.'
-            : `Signed in as ${profile.email}. Open your authenticator app and type the six digit code for Flyero.`}
+            : `Signed in as ${profile.email}. Open your authenticator app and type the six digit code for Flyero. Once unlocked the console stays open for ${ADMIN_SESSION_MINUTES} minutes, even if you browse the rest of the site.`}
         </p>
 
         {mode === 'enrol' && (
@@ -105,6 +106,7 @@ export function AdminGate({ profile, mode, onUnlocked, onExit }: Props) {
             {busy ? 'Checking…' : mode === 'enrol' ? 'Turn on two-factor' : 'Unlock console'} <ArrowRight size={17} />
           </button>
         </form>
+        {mode === 'challenge' && <p className="gate-hint">Signing out of your account clears this unlock immediately.</p>}
         <button type="button" className="account-switch" onClick={onExit}>Back to the site</button>
       </div>
     </main>

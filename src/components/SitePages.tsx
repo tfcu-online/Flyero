@@ -223,6 +223,97 @@ export function ContactPage({ email, phone }: { email: string; phone: string }) 
   );
 }
 
+export function HelpPage({ email, phone, onCheckIn, onContact }: { email: string; phone: string; onCheckIn: () => void; onContact: () => void }) {
+  const topics = [
+    {
+      icon: <Ticket size={20} />,
+      title: 'Check in and get your boarding pass',
+      copy: 'Enter your booking reference and surname, then download a QR boarding pass to your phone.',
+      action: 'Check in now',
+      onClick: onCheckIn,
+    },
+    {
+      icon: <Plane size={20} />,
+      title: 'Baggage allowances',
+      copy: 'Cabin and checked limits for each cabin class, plus what to do with sports equipment.',
+      action: 'Read the baggage policy',
+      href: '/policies/baggage',
+    },
+    {
+      icon: <Clock3 size={20} />,
+      title: 'Change or cancel a booking',
+      copy: 'What we can change, what it costs, and how long a refund takes once a payment clears.',
+      action: 'Read the refund policy',
+      href: '/policies/refunds',
+    },
+    {
+      icon: <ShieldCheck size={20} />,
+      title: 'Verify an e-ticket',
+      copy: 'Scan the QR code on a ticket, or paste the reference, to confirm it was issued by us.',
+      action: 'Open verification',
+      href: '/verify',
+    },
+    {
+      icon: <Globe2 size={20} />,
+      title: 'Documents and visas',
+      copy: 'Passport validity, visas and health forms to check before you fly.',
+      action: 'Read the terms',
+      href: '/policies/terms',
+    },
+    {
+      icon: <Headphones size={20} />,
+      title: 'Talk to a person',
+      copy: 'Email, phone or live chat with the desk that books your seat.',
+      action: 'Contact the desk',
+      onClick: onContact,
+    },
+  ];
+
+  return (
+    <main className="page">
+      <section className="page-hero">
+        <span className="eyebrow coral"><span /> Help centre</span>
+        <h1>Answers before<br />you have to ask.</h1>
+        <p>Check-in, baggage, changes and documents. If the answer is not here, the desk is one tap away.</p>
+      </section>
+
+      <section className="page-body">
+        <div className="help-grid">
+          {topics.map((topic) => (
+            <article className="help-card" key={topic.title}>
+              <span className="help-icon">{topic.icon}</span>
+              <h3>{topic.title}</h3>
+              <p>{topic.copy}</p>
+              {topic.href ? (
+                <a className="help-link" href={topic.href}>{topic.action} <ArrowRight size={15} /></a>
+              ) : (
+                <button className="help-link" onClick={topic.onClick}>{topic.action} <ArrowRight size={15} /></button>
+              )}
+            </article>
+          ))}
+        </div>
+
+        <div className="page-split">
+          <div>
+            <h2 className="page-h2">Still stuck?</h2>
+            <ul className="check-list">
+              <li><CheckCircle2 size={18} /> Email {email} and a person reads it, usually within the hour.</li>
+              <li><CheckCircle2 size={18} /> Call {phone} any time, every day of the year.</li>
+              <li><CheckCircle2 size={18} /> Live chat reaches the same team that issues your ticket.</li>
+            </ul>
+          </div>
+          <div className="page-note">
+            <Headphones size={22} />
+            <h3>Talk to the desk</h3>
+            <p>Bookings, changes, refunds and documents are all handled by the same team.</p>
+            <button className="primary-button small-button" onClick={onContact}>Contact us</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  );
+}
+
 export function useDealCount(flights: Flight[]) {
   return flights.filter((flight) => flight.active !== false).length;
 }

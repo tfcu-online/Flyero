@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BadgeCheck, Check, FileText, RotateCcw, Send, ShieldOff, Ticket, Trash2, UserCheck } from 'lucide-react';
+import { BadgeCheck, Check, FileText, Image as ImageIcon, RotateCcw, Send, ShieldOff, Trash2, UserCheck } from 'lucide-react';
 import type { Booking } from '@/App';
-import { openETicket, openETicketPdf } from '@/components/TravelDocuments';
+import { openBoardingPassDoc, openBoardingPassPdf, openETicket, openETicketPdf } from '@/components/TravelDocuments';
+import { ActionMenu } from '@/components/ActionMenu';
+import { AdminSearch } from '@/components/AdminSearch';
 import {
   listTravellers,
   listVerificationRequests,
@@ -57,12 +59,7 @@ export function AdminTravellers({ bookings = [] }: { bookings?: Booking[] }) {
             <h2>Travellers</h2>
             <p>Review every registered account. Verify, suspend or archive an account, and see what they booked.</p>
           </div>
-          <input
-            className="admin-search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search name, email or phone"
-          />
+          <AdminSearch value={query} onChange={setQuery} placeholder="Search name, email or phone" title="Search travellers" />
         </div>
         {note && <div className="admin-save-note"><Check size={15} /> {note}</div>}
         <div className="table-wrap">
@@ -86,30 +83,35 @@ export function AdminTravellers({ bookings = [] }: { bookings?: Booking[] }) {
                       return (
                         <div className="traveller-trips">
                           <small>{mine.length} booking{mine.length > 1 ? 's' : ''} · {latest.booking_reference}</small>
-                          <div className="table-actions">
-                            <button title="Open e-ticket" onClick={() => void openETicket(latest)}><Ticket size={14} /></button>
-                            <button title="Download e-ticket PDF" onClick={() => void openETicketPdf(latest)}><FileText size={14} /></button>
-                            <button
-                              title="Email the ticket to this traveller"
-                              disabled={busyId === person.id}
-                              onClick={() => void act(
-                                person.id,
-                                () => sendBookingEmail({
-                                  email: latest.passenger_email,
-                                  name: latest.passenger_name,
-                                  reference: latest.booking_reference,
-                                  origin: latest.flights?.origin_city,
-                                  destination: latest.flights?.destination_city,
-                                  travelDate: latest.travel_date,
-                                  seat: latest.seat_number,
-                                  total: `$${Number(latest.total_amount).toLocaleString('en-US')}`,
-                                }),
-                                `Ticket ${latest.booking_reference} sent to ${latest.passenger_email}.`,
-                              )}
-                            >
-                              <Send size={14} />
-                            </button>
-                          </div>
+                          <ActionMenu
+                            label="Documents"
+                            icon={<FileText size={14} />}
+                            align="start"
+                            items={[
+                              { label: 'E-ticket PDF', icon: <FileText size={14} />, onSelect: () => void openETicketPdf(latest) },
+                              { label: 'E-ticket image', icon: <ImageIcon size={14} />, onSelect: () => void openETicket(latest) },
+                              { label: 'Boarding pass PDF', icon: <FileText size={14} />, onSelect: () => void openBoardingPassPdf(latest) },
+                              { label: 'Boarding pass image', icon: <ImageIcon size={14} />, onSelect: () => void openBoardingPassDoc(latest) },
+                              {
+                                label: 'Email the ticket',
+                                icon: <Send size={14} />,
+                                onSelect: () => void act(
+                                  person.id,
+                                  () => sendBookingEmail({
+                                    email: latest.passenger_email,
+                                    name: latest.passenger_name,
+                                    reference: latest.booking_reference,
+                                    origin: latest.flights?.origin_city,
+                                    destination: latest.flights?.destination_city,
+                                    travelDate: latest.travel_date,
+                                    seat: latest.seat_number ?? undefined,
+                                    total: `$${Number(latest.total_amount).toLocaleString('en-US')}`,
+                                  }),
+                                  `Ticket ${latest.booking_reference} sent to ${latest.passenger_email}.`,
+                                ),
+                              },
+                            ]}
+                          />
                         </div>
                       );
                     })()}

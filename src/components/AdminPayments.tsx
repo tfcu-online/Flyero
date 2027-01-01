@@ -1,6 +1,30 @@
 import { useEffect, useState } from 'react';
-import { Check, Save } from 'lucide-react';
+import QRCode from 'qrcode';
+import { Check, QrCode, Save } from 'lucide-react';
 import { listPaymentMethods, paymentSpeed, savePaymentMethod, type PaymentMethod } from '@/lib/site';
+
+const CRYPTO_KINDS = ['btc', 'bitcoin', 'usdt', 'eth', 'usdc', 'sol', 'crypto'];
+
+function WalletPreview({ value }: { value: string }) {
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    let active = true;
+    setSrc('');
+    if (!value.trim()) return;
+    void QRCode.toDataURL(value.trim(), { margin: 1, width: 220 })
+      .then((url) => { if (active) setSrc(url); })
+      .catch(() => { if (active) setSrc(''); });
+    return () => { active = false; };
+  }, [value]);
+
+  if (!value.trim()) return <p className="payment-warning">Add the wallet address to generate the QR code travellers scan at checkout.</p>;
+  return (
+    <div className="wallet-preview">
+      {src ? <img src={src} alt="Wallet QR preview" /> : <span className="wallet-qr-busy">Building QR code…</span>}
+      <small><QrCode size={14} /> This code is shown automatically when a traveller picks this method.</small>
+    </div>
+  );
+}
 
 export function AdminPayments() {
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
@@ -66,9 +90,10 @@ export function AdminPayments() {
               <input
                 value={method.details}
                 onChange={(event) => update(method.id, { details: event.target.value })}
-                placeholder="e.g. bc1q… or @flyero"
+                placeholder={CRYPTO_KINDS.includes((method.kind ?? '').toLowerCase()) ? 'Paste the wallet address travellers should pay' : 'e.g. @flyero or the account number'}
               />
             </label>
+            {CRYPTO_KINDS.includes((method.kind ?? '').toLowerCase()) && <WalletPreview value={method.details ?? ''} />}
             <label>
               Instructions shown to the traveller
               <input

@@ -10,6 +10,10 @@ type DocumentKind = "eticket" | "boarding";
 const fallbackPhoto =
   "https://images.pexels.com/photos/460672/pexels-photo-460672.jpeg?auto=compress&cs=tinysrgb&h=650&w=940";
 
+// Passengers walking out to board — used as the faint backdrop of the document body.
+const boardingPhoto =
+  "https://images.pexels.com/photos/723240/pexels-photo-723240.jpeg?auto=compress&cs=tinysrgb&h=760&w=1200";
+
 const esc = (value: unknown) =>
   String(value ?? "").replace(
     /[&<>"']/g,
@@ -27,6 +31,13 @@ const longDate = (value: string) =>
     year: "numeric",
   });
 
+const shortDate = (value: string) =>
+  new Date(`${value}T12:00:00`).toLocaleDateString("en-US", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+
 export const verifyUrl = (reference: string) => {
   const origin =
     typeof window !== "undefined" && window.location.origin
@@ -37,11 +48,14 @@ export const verifyUrl = (reference: string) => {
 
 const ETICKET_WIDTH = 794;
 const ETICKET_HEIGHT = 1123;
-const BOARDING_WIDTH = 640;
-const BOARDING_HEIGHT = 380;
+// IATA ATB boarding pass stock is 203.2 x 82.55 mm (8 x 3.25 in) — a 2.46:1 card.
+const BOARDING_WIDTH = 768;
+const BOARDING_HEIGHT = 312;
 
-const arrivalNotice =
-  "Arrive at the airport at least 2 hours before departure for international flights and 45 minutes before check-in closes.";
+const footerNotice =
+  "Arrive at the airport 2 hours before departure · Gate closes 30 minutes before boarding";
+
+const ruleGradient = "linear-gradient(90deg, #ff3b3b 0%, #a13bff 45%, #3b6bff 100%)";
 
 const disclaimers = [
   "This document is issued by Flyero as a simulated booking record. Scan the code on this page to confirm the ticket is authentic and to view the live itinerary for this booking.",
@@ -53,7 +67,23 @@ const disclaimers = [
   "Flyero is not liable for missed connections caused by late arrival at the airport, security delays, or failure to hold the required travel documents.",
 ];
 
-function buildDocumentHtml(
+const planeIcon = (size: number, color = "#ffffff") =>
+  `<svg class="plane" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}" aria-hidden="true"><path d="M21.6 11.1 13.4 8.9 9.7 2.4c-.2-.3-.5-.5-.9-.5h-1c-.5 0-.8.4-.7.9l1.4 6.9-4.1-1.2-1.6-2c-.2-.2-.4-.3-.7-.3h-.8c-.4 0-.7.4-.6.8l.9 4.2-.9 4.2c-.1.4.2.8.6.8h.8c.3 0 .5-.1.7-.3l1.6-2 4.1-1.2-1.4 6.9c-.1.5.2.9.7.9h1c.4 0 .7-.2.9-.5l3.7-6.5 8.2-2.2c.5-.1.8-.5.8-1s-.3-.9-.8-1z"/></svg>`;
+
+const tickIcon = (size: number) =>
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#16a34a"/><path d="M6.4 12.4 10.2 16.2 17.6 8.8" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+const statusChip = (label: string, size: number, tone: "light" | "dark") =>
+  `<span class="status status-${tone}"><b>${esc(label)}</b>${tickIcon(size)}</span>`;
+
+const footerBar = (fontSize: number, iconSize: number, height: number) => `
+    <div class="bar" style="height:${height}px">
+      <span class="bar-icon">${planeIcon(iconSize)}</span>
+      <span class="bar-note" style="font-size:${fontSize}px">${esc(footerNotice)}</span>
+      <span class="bar-icon">${planeIcon(iconSize)}</span>
+    </div>`;
+
+export function buildDocumentHtml(
   booking: Booking,
   kind: DocumentKind,
   qrDataUrl: string,
@@ -70,6 +100,7 @@ function buildDocumentHtml(
   const airline = booking.flights?.airline ?? "Flyero";
   const photo = booking.flights?.image_url || fallbackPhoto;
   const title = isBoarding ? "Boarding Pass" : "E-Ticket";
+  const badge = isBoarding ? "Verified boarding pass" : "Verified e-ticket";
   const seat = booking.seat_number ?? (isBoarding ? "--" : "Pending check-in");
   const departureTime = booking.flights?.departure_time ?? "--:--";
   const arrivalTime = booking.flights?.arrival_time ?? "--:--";
@@ -85,78 +116,115 @@ function buildDocumentHtml(
   // Shared reset: every document renders upright, non-italic text on a single baseline grid.
   const baseCss = `
     .flydoc, .flydoc * { font-style: normal; font-synthesis: none; box-sizing: border-box; }
-    .flydoc { display: flex; flex-direction: column; overflow: hidden; background: #ffffff; color: #101d3d; font-family: "Helvetica Neue", Arial, Helvetica, sans-serif; }
+    .flydoc { display: flex; flex-direction: column; overflow: hidden; background: #ffffff; color: #101d3d; font-family: "Helvetica Neue", Arial, Helvetica, sans-serif; border-radius: 18px; border: 1px solid #e2e8f5; }
     .flydoc .brand { font-weight: 800; letter-spacing: -0.4px; }
     .flydoc .brand span { color: #ff3b3b; }
+    .flydoc .plane { display: block; flex: none; }
     .flydoc .qr { display: block; border: 0; border-radius: 0; box-shadow: none; padding: 0; background: #fff; }
-    .flydoc .bar { background: #f4b400; color: #101d3d; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 24px; }
-    .flydoc .bar .bar-brand { font-weight: 800; font-size: 13px; line-height: 1; letter-spacing: -0.3px; }
-    .flydoc .bar .bar-brand span { color: #b3261e; }
-    .flydoc .bar .bar-note { flex: 1; text-align: center; font-size: 8.5px; line-height: 1; letter-spacing: 0.3px; }
-    .flydoc .bar .bar-mark { font-size: 13px; line-height: 1; font-weight: 700; }
+    .flydoc .rule { width: 100%; background: ${ruleGradient}; flex: none; }
+    .flydoc .status { display: inline-flex; align-items: center; gap: 9px; }
+    .flydoc .status b { font-weight: 800; letter-spacing: 3px; text-transform: uppercase; }
+    .flydoc .status-light b { color: #16a34a; }
+    .flydoc .status-dark b { color: #4ade80; }
+    .flydoc .soft { color: #7b88a1; font-style: italic; font-synthesis: style; }
+    .flydoc .bar { background: #ff3b3b; color: #ffffff; display: grid; grid-template-columns: 22px 1fr 22px; align-items: center; gap: 14px; padding: 0 24px; flex: none; }
+    .flydoc .bar .bar-icon { display: block; line-height: 0; }
+    .flydoc .bar .bar-note { text-align: center; white-space: nowrap; overflow: hidden; color: #ffffff; }
+    .flydoc .head .badge { font-weight: 800; text-transform: uppercase; color: #0b1736; background: #f4b400; letter-spacing: 1.5px; line-height: 1; display: inline-block; text-align: center; }
   `;
 
   if (isBoarding) {
     const cells = [
-      ["Passenger", booking.passenger_name],
-      ["Date", longDate(booking.travel_date)],
       ["Flight", booking.booking_reference],
+      ["Date", shortDate(booking.travel_date)],
       ["Airline", airline],
-      ["Seat", seat],
+      ["Class", "Economy"],
       ["Group", `Group ${booking.boarding_group ?? "--"}`],
-      ["Departure", departureTime],
-      ["Gate closes", "30 min before"],
+      ["Gate closes", `<span class="soft">30 min before</span>`],
     ]
       .map(
         ([label, value]) =>
-          `<div><small>${esc(label)}</small><strong>${esc(value)}</strong></div>`,
+          `<div><small>${esc(label)}</small><strong>${value}</strong></div>`,
       )
       .join("");
+
     return `<div class="flydoc" xmlns="http://www.w3.org/1999/xhtml">
     <style>
       ${baseCss}
       .flydoc { width: ${BOARDING_WIDTH}px; height: ${BOARDING_HEIGHT}px; }
-      .flydoc .head { display: flex; align-items: center; justify-content: space-between; padding: 12px 22px; background: #0b1736; color: #fff; }
-      .flydoc .head .brand { font-size: 17px; }
-      .flydoc .head .tag { font-size: 8px; font-weight: 700; letter-spacing: 1.6px; text-transform: uppercase; color: #0b1736; background: #f4b400; padding: 4px 9px; }
-      .flydoc .body { flex: 1; display: grid; grid-template-columns: 1fr 156px; gap: 16px; padding: 14px 22px; position: relative; }
-      .flydoc .col { position: relative; display: flex; flex-direction: column; gap: 10px; }
-      .flydoc .route { display: flex; align-items: center; gap: 10px; padding-bottom: 4px; }
-      .flydoc .route b { font-size: 20px; font-weight: 800; color: #0b1736; line-height: 1; }
-      .flydoc .route i { flex: 1; border-top: 1px solid #c9d4ec; position: relative; }
-      .flydoc .route i:after { content: ''; position: absolute; right: 0; top: -4px; border-left: 7px solid #ff3b3b; border-top: 3.5px solid transparent; border-bottom: 3.5px solid transparent; }
-      .flydoc .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; }
-      .flydoc .grid small { display: block; font-size: 6.5px; letter-spacing: 1.1px; text-transform: uppercase; color: #7b88a1; }
-      .flydoc .grid strong { display: block; font-size: 9px; line-height: 1.35; color: #101d3d; margin-top: 1px; }
-      .flydoc .qr-col { display: flex; align-items: center; justify-content: center; }
-      .flydoc .qr-col .qr { width: 132px; height: 132px; }
-      .flydoc .bar { height: 34px; }
+      .flydoc .head { display: block; position: relative; background-image: url('${esc(photo)}'); background-size: cover; background-position: center; color: #fff; padding: 12px 22px 11px; }
+      .flydoc .head:before { content: ''; position: absolute; inset: 0; background: linear-gradient(112deg, rgba(6, 16, 44, 0.96) 20%, rgba(9, 26, 74, 0.9) 62%, rgba(12, 40, 110, 0.78)); }
+      .flydoc .head > * { position: relative; }
+      .flydoc .head-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+      .flydoc .head .brand { font-size: 19px; display: inline-flex; align-items: center; gap: 8px; }
+      .flydoc .head-right { display: flex; align-items: center; gap: 12px; }
+      .flydoc .head .badge { font-size: 8.5px; padding: 7px 13px; }
+      .flydoc .head .ref { font-size: 11.5px; font-weight: 800; letter-spacing: 1.4px; color: #ffffff; white-space: nowrap; }
+      .flydoc .rule { height: 5px; }
+      .flydoc .body { flex: 1; display: grid; grid-template-columns: 1fr 156px; gap: 16px; padding: 13px 22px 11px; position: relative; }
+      .flydoc .body:before { content: ''; position: absolute; inset: 0; background-image: url('${esc(boardingPhoto)}'); background-size: cover; background-position: center 45%; opacity: .16; }
+      .flydoc .body:after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(250, 251, 255, .74) 0%, rgba(243, 247, 254, .9) 100%); }
+      .flydoc .body > * { position: relative; z-index: 1; }
+      .flydoc .col { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
+      .flydoc .route { display: grid; grid-template-columns: auto 1fr auto; align-items: end; gap: 12px; }
+      .flydoc .route .port b { display: block; font-size: 24px; font-weight: 800; color: #0b1736; line-height: 1; letter-spacing: -0.5px; }
+      .flydoc .route .port span { display: block; font-size: 9px; color: #6b7a95; margin-top: 2px; }
+      .flydoc .route .port.right { text-align: right; }
+      .flydoc .route .flightpath { position: relative; border-top: 1px solid #c9d4ec; margin-bottom: 16px; }
+      .flydoc .route .flightpath:after { content: ''; position: absolute; right: 0; top: -5px; border-left: 9px solid #ff3b3b; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; }
+      .flydoc .name { font-size: 17px; font-weight: 800; color: #0b1736; letter-spacing: -0.3px; line-height: 1.2; }
+      .flydoc .name small { display: block; font-size: 7.5px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; color: #7b88a1; margin-bottom: 2px; }
+      .flydoc .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px 14px; }
+      .flydoc .grid div { border-bottom: 1px solid #e6ecf7; padding-bottom: 5px; }
+      .flydoc .grid small { display: block; font-size: 7px; letter-spacing: 1.1px; text-transform: uppercase; color: #7b88a1; }
+      .flydoc .grid strong { display: block; font-size: 10.5px; line-height: 1.3; color: #101d3d; margin-top: 2px; }
+      .flydoc .status-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding-top: 4px; }
+      .flydoc .status b { font-size: 10px; }
+      .flydoc .qr-col { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; border-left: 1px dashed #c9d4ec; padding-left: 14px; }
+      .flydoc .qr-col .qr { width: 118px; height: 118px; }
+      .flydoc .qr-col .seat { font-size: 15px; font-weight: 800; color: #0b1736; letter-spacing: 0.4px; }
+      .flydoc .qr-col small { font-size: 6.5px; letter-spacing: 0.9px; text-transform: uppercase; color: #7b88a1; text-align: center; }
+      .flydoc .bar .bar-note { font-size: 9px; }
     </style>
-    <div class="head"><span class="brand">Flyero<span>.</span></span><span class="tag">${esc(title)}</span></div>
+    <div class="head">
+      <div class="head-top">
+        <span class="brand">${planeIcon(20)}Flyero<span>.</span></span>
+        <span class="head-right"><span class="badge">${esc(badge)}</span><span class="ref">REF ${esc(booking.booking_reference)}</span></span>
+      </div>
+    </div>
+    <div class="rule"></div>
     <div class="body">
       <div class="col">
-        <div class="route"><b>${esc(originCode)}</b><i /><b>${esc(destinationCode)}</b></div>
+        <div class="route">
+          <div class="port"><b>${esc(originCode)}</b><span>${esc(departureTime)} departs</span></div>
+          <i class="flightpath"></i>
+          <div class="port right"><b>${esc(destinationCode)}</b><span>${esc(arrivalTime)} arrives</span></div>
+        </div>
+        <div class="name"><small>Passenger</small>${esc(booking.passenger_name)}</div>
         <div class="grid">${cells}</div>
+        <div class="status-row">${statusChip("Confirmed", 15, "light")}<span class="soft" style="font-size:8px;letter-spacing:.9px">Boarding closes 30 min before departure</span></div>
       </div>
-      <div class="qr-col"><img class="qr" src="${esc(qrDataUrl)}" /></div>
+      <div class="qr-col">
+        <img class="qr" src="${esc(qrDataUrl)}" />
+        <small>Seat</small>
+        <span class="seat">${esc(seat)}</span>
+        <small>Scan at the gate</small>
+      </div>
     </div>
-    <div class="bar"><span class="bar-brand">Flyero<span>.</span></span><span class="bar-note">${esc(arrivalNotice)}</span><span class="bar-mark">&#10148;</span></div>
+    ${footerBar(9.5, 18, 40)}
   </div>`;
   }
 
   const infoCells = [
-    ["Passenger", booking.passenger_name],
     ["Reference", booking.booking_reference],
     ["Travel date", longDate(booking.travel_date)],
-    ["Departure", departureTime],
-    ["Arrival", arrivalTime],
-    ["From", `${originCode} - ${origin}`],
-    ["To", `${destinationCode} - ${destination}`],
     ["Airline", airline],
+    ["Cabin", "Economy"],
     ["Seat", seat],
     ["Routing", stopoverLabel],
+    ["Passenger type", "Adult"],
+    ["Gender", gender],
     ["Total paid", `${Number(booking.total_amount).toLocaleString("en-US")} USD`],
-    ["Status", "Confirmed and paid"],
   ];
   const cells = infoCells
     .map(
@@ -172,62 +240,91 @@ function buildDocumentHtml(
     <style>
       ${baseCss}
       .flydoc { width: ${ETICKET_WIDTH}px; height: ${ETICKET_HEIGHT}px; }
-      .flydoc .head { display: block; position: relative; background-image: url('${esc(photo)}'); background-size: cover; background-position: center; color: #fff; padding: 26px 34px 22px; }
-      .flydoc .head:before { content: ''; position: absolute; inset: 0; background: linear-gradient(112deg, rgba(6, 16, 44, 0.96) 20%, rgba(9, 26, 74, 0.88) 62%, rgba(12, 40, 110, 0.72)); }
+      .flydoc .head { display: block; position: relative; background-image: url('${esc(photo)}'); background-size: cover; background-position: center; color: #fff; padding: 26px 34px 24px; min-height: 214px; }
+      .flydoc .head:before { content: ''; position: absolute; inset: 0; background: linear-gradient(112deg, rgba(6, 16, 44, 0.96) 20%, rgba(9, 26, 74, 0.9) 62%, rgba(12, 40, 110, 0.78)); }
       .flydoc .head > * { position: relative; }
-      .flydoc .head-top { display: flex; align-items: center; justify-content: space-between; }
-      .flydoc .head .brand { font-size: 20px; }
-      .flydoc .head .tag { font-size: 8px; font-weight: 700; letter-spacing: 1.8px; text-transform: uppercase; color: #0b1736; background: #f4b400; padding: 5px 11px; }
-      .flydoc .head h1 { margin: 26px 0 0; font-size: 34px; font-weight: 800; letter-spacing: -0.8px; text-transform: uppercase; }
-      .flydoc .head p { margin: 6px 0 0; font-size: 10px; letter-spacing: 0.6px; color: #cfd9f2; }
-      .flydoc .strip { display: flex; align-items: center; justify-content: space-between; background: #0b1736; color: #cfd9f2; padding: 10px 34px; font-size: 9px; letter-spacing: 1.4px; text-transform: uppercase; }
-      .flydoc .strip b { color: #f4b400; letter-spacing: 1.4px; }
-      .flydoc .body { flex: 1; display: grid; grid-template-columns: 1fr 226px; gap: 26px; padding: 26px 34px 20px; }
-      .flydoc .main { display: flex; flex-direction: column; justify-content: center; gap: 22px; }
-      .flydoc .route { border: 1px solid #e2e8f5; padding: 20px 22px; }
-      .flydoc .route .times { display: flex; align-items: flex-start; gap: 18px; }
-      .flydoc .route .times small { display: block; font-size: 7.5px; letter-spacing: 1.3px; text-transform: uppercase; color: #7b88a1; }
-      .flydoc .route .times b { display: block; font-size: 24px; font-weight: 800; color: #0b1736; line-height: 1.1; margin-top: 2px; }
-      .flydoc .route .times span { display: block; font-size: 10px; color: #45536e; margin-top: 3px; }
-      .flydoc .route .times i { flex: 1; border-top: 1px solid #c9d4ec; margin-top: 26px; position: relative; }
-      .flydoc .route .times i:after { content: ''; position: absolute; right: 0; top: -5px; border-left: 9px solid #ff3b3b; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; }
-      .flydoc .route .meta { display: flex; justify-content: space-between; margin-top: 14px; padding-top: 12px; border-top: 1px solid #eef2fa; font-size: 8.5px; letter-spacing: 1.1px; text-transform: uppercase; color: #5b6a86; }
-      .flydoc .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 18px; }
-      .flydoc .grid div { border-bottom: 1px solid #eef2fa; padding-bottom: 8px; }
-      .flydoc .grid small { display: block; font-size: 7px; letter-spacing: 1.2px; text-transform: uppercase; color: #7b88a1; }
-      .flydoc .grid strong { display: block; font-size: 11px; line-height: 1.4; color: #101d3d; margin-top: 3px; }
-      .flydoc .qr-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 10px; }
-      .flydoc .qr-col .qr { width: 200px; height: 200px; }
-      .flydoc .terms { margin: 0 34px 18px; border-top: 1px solid #e2e8f5; padding-top: 14px; }
-      .flydoc .terms h2 { margin: 0 0 8px; font-size: 9px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; color: #0b1736; }
-      .flydoc .terms ul { margin: 0; padding-left: 14px; }
-      .flydoc .terms li { font-size: 8px; line-height: 1.65; color: #5b6a86; margin-bottom: 5px; }
-      .flydoc .bar { height: 44px; }
+      .flydoc .head-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+      .flydoc .head .brand { font-size: 25px; display: inline-flex; align-items: center; gap: 10px; }
+      .flydoc .head-right { display: flex; align-items: center; gap: 14px; }
+      .flydoc .head .badge { font-size: 10.5px; padding: 10px 18px; }
+      .flydoc .head .ref { font-size: 15px; font-weight: 800; letter-spacing: 1.8px; color: #ffffff; white-space: nowrap; }
+      .flydoc .head-title { display: flex; align-items: center; gap: 20px; margin-top: 26px; }
+      .flydoc .head h1 { margin: 0; font-size: 54px; line-height: 1; font-weight: 800; letter-spacing: -1.4px; text-transform: uppercase; }
+      .flydoc .head p { margin: 14px 0 0; font-size: 12.5px; letter-spacing: 0.5px; color: #cfd9f2; }
+      .flydoc .rule { height: 8px; }
+      .flydoc .sheet { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; position: relative; }
+      .flydoc .sheet:before { content: ''; position: absolute; inset: 0; background-image: url('${esc(boardingPhoto)}'); background-size: cover; background-position: center 42%; opacity: .18; }
+      .flydoc .sheet:after { content: ''; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(250, 251, 255, .68) 0%, rgba(240, 245, 253, .86) 100%); }
+      .flydoc .sheet > * { position: relative; z-index: 1; }
+      .flydoc .body { flex: 1 1 auto; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; padding: 22px 34px 14px; }
+      .flydoc .top-row { display: grid; grid-template-columns: 1fr 226px; gap: 30px; align-items: start; }
+      .flydoc .route { border: 1px solid #e2e8f5; background: rgba(255, 255, 255, .78); padding: 22px 24px; }
+      .flydoc .route .ports { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; }
+      .flydoc .route .port b { display: block; font-size: 26px; font-weight: 800; color: #0b1736; line-height: 1; letter-spacing: -0.6px; }
+      .flydoc .route .port span { display: block; font-size: 11px; color: #6b7a95; margin-top: 3px; }
+      .flydoc .route .port.right { text-align: right; }
+      .flydoc .route .flightpath { display: block; border-top: 1px solid #c9d4ec; position: relative; }
+      .flydoc .route .flightpath:after { content: ''; position: absolute; right: 0; top: -5px; border-left: 10px solid #ff3b3b; border-top: 5px solid transparent; border-bottom: 5px solid transparent; }
+      .flydoc .route .times { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 14px; }
+      .flydoc .route .time.right { text-align: right; }
+      .flydoc .route .times small { display: block; font-size: 8.5px; letter-spacing: 1.3px; text-transform: uppercase; color: #7b88a1; }
+      .flydoc .route .times b { display: block; font-size: 30px; font-weight: 800; color: #0b1736; line-height: 1.1; margin-top: 3px; }
+      .flydoc .route .meta { display: flex; justify-content: space-between; margin-top: 14px; padding-top: 12px; border-top: 1px solid #eef2fa; font-size: 10px; letter-spacing: 1.1px; text-transform: uppercase; color: #5b6a86; }
+      .flydoc .qr-col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+      .flydoc .qr-col .qr { width: 218px; height: 218px; }
+      .flydoc .qr-col small { font-size: 8px; letter-spacing: 1px; text-transform: uppercase; color: #7b88a1; text-align: center; }
+      .flydoc .passenger { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 17px 22px; background: rgba(11, 23, 54, .93); color: #fff; }
+      .flydoc .passenger small { display: block; font-size: 8.5px; letter-spacing: 1.6px; text-transform: uppercase; color: #9fb0d0; }
+      .flydoc .passenger .name { display: block; margin-top: 4px; font-size: 31px; font-weight: 800; letter-spacing: -0.5px; color: #ffffff; line-height: 1.15; }
+      .flydoc .status b { font-size: 13px; }
+      .flydoc .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px 20px; margin-top: 2px; }
+      .flydoc .grid div { border-bottom: 1px solid rgba(226, 232, 245, .95); padding-bottom: 8px; }
+      .flydoc .grid small { display: block; font-size: 8px; letter-spacing: 1.2px; text-transform: uppercase; color: #6b7a95; }
+      .flydoc .grid strong { display: block; font-size: 13.5px; line-height: 1.4; color: #101d3d; margin-top: 3px; }
+      .flydoc .terms { flex: none; margin: 0 34px 16px; border-top: 1px solid #e2e8f5; padding-top: 12px; }
+      .flydoc .terms h2 { margin: 0 0 10px; font-size: 11px; font-weight: 800; letter-spacing: 1.7px; text-transform: uppercase; color: #0b1736; }
+      .flydoc .terms ul { margin: 0; padding-left: 15px; }
+      .flydoc .terms li { font-size: 9.4px; line-height: 1.72; color: #4d5b75; margin-bottom: 6px; }
+      .flydoc .bar .bar-note { font-size: 11px; }
     </style>
     <div class="head">
-      <div class="head-top"><span class="brand">Flyero<span>.</span></span><span class="tag">Verified ${esc(title)}</span></div>
-      <h1>${esc(title)}</h1>
-      <p>Reference ${esc(booking.booking_reference)} &middot; Issued by Flyero &middot; Electronic document</p>
+      <div class="head-top">
+        <span class="brand">${planeIcon(26)}Flyero<span>.</span></span>
+        <span class="head-right"><span class="badge">${esc(badge)}</span><span class="ref">REF ${esc(booking.booking_reference)}</span></span>
+      </div>
+      <div class="head-title"><h1>${esc(title)}</h1>${planeIcon(48, "#ffffff")}</div>
+      <p>Issued by Flyero &middot; Electronic document ${esc(booking.booking_reference)}</p>
     </div>
-    <div class="strip"><span>Electronic ticket &middot; Economy</span><b>REF ${esc(booking.booking_reference)}</b></div>
+    <div class="rule"></div>
+    <div class="sheet">
     <div class="body">
-      <div class="main">
+      <div class="top-row">
         <div class="route">
+          <div class="ports">
+            <div class="port"><b>${esc(originCode)}</b><span>${esc(origin)}</span></div>
+            <i class="flightpath"></i>
+            <div class="port right"><b>${esc(destinationCode)}</b><span>${esc(destination)}</span></div>
+          </div>
           <div class="times">
-            <div><small>Departure</small><b>${esc(departureTime)}</b><span>${esc(originCode)} - ${esc(origin)}</span></div>
-            <i />
-            <div style="text-align: right"><small>Arrival</small><b>${esc(arrivalTime)}</b><span>${esc(destinationCode)} - ${esc(destination)}</span></div>
+            <div class="time"><small>Departure</small><b>${esc(departureTime)}</b></div>
+            <div class="time right"><small>Arrival</small><b>${esc(arrivalTime)}</b></div>
           </div>
           <div class="meta"><span>${esc(longDate(booking.travel_date))}</span><span>${esc(stopoverCities.length ? `Via ${stopoverLabel}` : "Non-stop")}</span></div>
         </div>
-        <div class="grid">${cells}</div>
+        <div class="qr-col">
+          <img class="qr" src="${esc(qrDataUrl)}" />
+          <small>Scan to verify</small>
+        </div>
       </div>
-      <div class="qr-col">
-        <img class="qr" src="${esc(qrDataUrl)}" />
+      <div class="passenger">
+        <div><small>Passenger</small><span class="name">${esc(booking.passenger_name)}</span></div>
+        ${statusChip("Confirmed", 22, "dark")}
       </div>
+      <div class="grid">${cells}</div>
     </div>
     <div class="terms"><h2>Conditions of carriage and disclaimers</h2><ul>${terms}</ul></div>
-    <div class="bar"><span class="bar-brand">Flyero<span>.</span></span><span class="bar-note">${esc(arrivalNotice)}</span><span class="bar-mark">&#10148;</span></div>
+    </div>
+    ${footerBar(11, 22, 54)}
   </div>`;
 }
 

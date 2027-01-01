@@ -688,3 +688,104 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .mini-logo { width: 40px; height: 36px; padding: 0; }
 .large-logo { width: 46px; height: 46px; padding: 0; }
 .mini-logo.airline-logo-image img, .large-logo.airline-logo-image img { padding: 4% !important; }
+
+/* Help centre */
+.help-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+.help-card { padding: 24px; border-radius: 18px; background: #0b1733; border: 1px solid #25334f; display: grid; gap: 10px; align-content: start; }
+.help-icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(255, 59, 59, .12); color: #ff6b6b; }
+.help-card h3 { margin: 0; font-size: 17px; line-height: 1.35; color: #fff; }
+.help-card p { margin: 0; font-size: 14px; line-height: 1.6; color: #a9b6d0; }
+.help-link { display: inline-flex; align-items: center; gap: 7px; margin-top: 4px; padding: 0; border: 0; background: none; font-size: 14px; font-weight: 700; color: #ff5b5b; text-decoration: none; cursor: pointer; }
+.help-link:hover { color: #fff; }
+
+/* ---------- Admin: compact search, action menus, card actions ---------- */
+.admin-search-toggle {
+  display: inline-grid; place-items: center; width: 40px; height: 40px; flex: none;
+  border: 1px solid #d7deea; border-radius: 12px; background: #fff; color: #334155; cursor: pointer;
+}
+.admin-search-toggle:hover { border-color: #ff3b3b; color: #ff3b3b; }
+.admin-search-widget {
+  display: inline-flex; align-items: center; gap: 8px; padding: 0 10px; height: 40px;
+  border: 1px solid #d7deea; border-radius: 12px; background: #fff; color: #75839a; flex: none;
+}
+.admin-search-widget input {
+  border: 0; outline: 0; font: inherit; font-size: 14px; min-width: 0; width: 190px; color: #1d2b48; background: transparent;
+}
+.admin-search-widget button { border: 0; background: none; color: #75839a; display: grid; place-items: center; cursor: pointer; padding: 2px; }
+.admin-search-widget button:hover { color: #ff3b3b; }
+
+.action-menu { position: relative; display: inline-block; }
+.action-menu-trigger {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 11px; border: 1px solid #d7deea;
+  border-radius: 10px; background: #fff; color: #334155; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.action-menu-trigger:hover, .action-menu.is-open .action-menu-trigger { border-color: #ff3b3b; color: #ff3b3b; }
+.action-menu-caret { opacity: .7; }
+.action-menu-list {
+  position: absolute; z-index: 30; top: calc(100% + 6px); min-width: 190px; padding: 6px;
+  background: #fff; border: 1px solid #e2e7f0; border-radius: 12px; box-shadow: 0 18px 40px rgba(20, 35, 70, .16);
+  display: grid; gap: 2px;
+}
+.action-menu-list.align-end { right: 0; }
+.action-menu-list.align-start { left: 0; }
+.action-menu-list button {
+  display: flex; align-items: center; gap: 9px; padding: 9px 10px; border: 0; border-radius: 8px;
+  background: none; color: #334155; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer;
+}
+.action-menu-list button:hover { background: #f4f7fd; color: #ff3b3b; }
+
+.card-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; align-items: center; }
+.card-action {
+  display: inline-flex; align-items: center; gap: 6px; padding: 8px 11px; border: 1px solid #d7deea;
+  border-radius: 10px; background: #fff; color: #334155; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.card-action:hover { border-color: #ff3b3b; color: #ff3b3b; }
+.card-action.is-confirm { border-color: #bfe6cd; background: #f1fbf4; color: #1c7c45; }
+.card-action.is-confirm:hover { border-color: #1c7c45; color: #126336; }
+.card-action:disabled { opacity: .55; cursor: default; }
+
+.notification-actions { display: flex; gap: 6px; }
+.modal-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+.gate-hint { margin: 4px 0 0; font-size: 12px; line-height: 1.6; color: #8fa1c7; text-align: center; }
+
+.payment-warning {
+  margin: 10px 0 0; padding: 11px 14px; border-radius: 12px; font-size: 12.5px; line-height: 1.55;
+  background: #fff6e6; border: 1px solid #f3d79a; color: #7a4b00;
+}
+.wallet-qr {
+  display: flex; align-items: center; gap: 16px; margin-top: 14px; padding: 14px;
+  border: 1px solid #e2e7f0; border-radius: 14px; background: #f7f9fe;
+}
+.wallet-qr img { width: 116px; height: 116px; border-radius: 8px; background: #fff; flex: none; }
+.wallet-qr div { display: grid; gap: 5px; min-width: 0; }
+.wallet-qr small { font-size: 11.5px; color: #64748b; line-height: 1.5; }
+.wallet-qr code { font-size: 12px; word-break: break-all; color: #1d2b48; background: #fff; border: 1px solid #e2e7f0; border-radius: 8px; padding: 7px 9px; }
+.wallet-qr-busy { font-size: 12px; color: #64748b; }
+.wallet-preview { display: flex; align-items: center; gap: 14px; margin-top: 6px; }
+.wallet-preview img { width: 92px; height: 92px; border-radius: 8px; border: 1px solid #e2e7f0; background: #fff; }
+.wallet-preview small { display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; color: #64748b; }
+
+@media (max-width: 760px) {
+  .wallet-qr { flex-direction: column; align-items: flex-start; }
+  .card-actions { justify-content: flex-start; }
+  .admin-search-widget input { width: 130px; }
+}
+
+/* ---------- Sign out icon on the trips page ---------- */
+.trips-header { display: flex; align-items: flex-start; gap: 16px; margin-bottom: 30px; }
+.trips-signout {
+  display: inline-grid; place-items: center; width: 44px; height: 44px; flex: none;
+  margin-left: auto; border: 1px solid #ffd2d2; border-radius: 12px;
+  background: #fff3f3; color: #ff3b3b; cursor: pointer; transition: background .2s, color .2s, border-color .2s;
+}
+.trips-signout:hover { background: #ff3b3b; border-color: #ff3b3b; color: #ffffff; }
+
+/* ---------- Notification headings are red and bold everywhere ---------- */
+.inbox-head { color: #ff3b3b; font-weight: 800; }
+.panel-heading h2.notification-heading { color: #ff3b3b; font-weight: 800; }
+.notification-row strong { color: #ff3b3b; font-weight: 800; }
+
+@media (max-width: 760px) {
+  .trips-header { display: flex; align-items: flex-start; }
+  .trips-header .trips-signout { margin-top: 2px; }
+}
