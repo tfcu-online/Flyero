@@ -80,7 +80,7 @@ export type Booking = {
   priority_boarding?: boolean;
   travel_insurance?: boolean;
   addons_total?: number;
-  flights?: { origin_code?: string | null; destination_code?: string | null; origin_city: string; destination_city: string; airline: string; airline_code?: string | null; departure_time?: string | null; arrival_time?: string | null; stopover_cities?: string | null; image_url?: string } | null;
+  flights?: { origin_code?: string | null; destination_code?: string | null; origin_city: string; destination_city: string; airline: string; airline_code?: string | null; departure_time?: string | null; arrival_time?: string | null; duration?: string | null; stops?: string | null; stopover_cities?: string | null; image_url?: string } | null;
 };
 
 type View = 'home' | 'results' | 'checkout' | 'admin' | 'checkin' | 'boarding' | 'auth' | 'trips' | 'alerts' | 'deals' | 'about' | 'contact' | 'help';
@@ -184,7 +184,7 @@ function App() {
       );
       setFlights(visibleFlights.length ? visibleFlights : fallbackFlights);
       if (currentUser) {
-        const bookingResponse = await supabase.from('bookings').select('*, flights(origin_code, destination_code, origin_city, destination_city, airline, airline_code, departure_time, arrival_time, stopover_cities, image_url)').order('created_at', { ascending: false });
+        const bookingResponse = await supabase.from('bookings').select('*, flights(origin_code, destination_code, origin_city, destination_city, airline, airline_code, departure_time, arrival_time, duration, stops, stopover_cities, image_url)').order('created_at', { ascending: false });
         setBookings((bookingResponse.data ?? []) as Booking[]);
       } else setBookings([]);
       setIsLoading(false);
@@ -258,7 +258,7 @@ function App() {
       payment_txid: String(form.get('payment_txid') ?? '').trim() || null,
       mileage_used: Number(form.get('mileage_used') ?? 0),
     };
-    const bookingColumns = '*, flights(origin_code, destination_code, origin_city, destination_city, airline, airline_code, departure_time, arrival_time, stopover_cities, image_url)';
+    const bookingColumns = '*, flights(origin_code, destination_code, origin_city, destination_city, airline, airline_code, departure_time, arrival_time, duration, stops, stopover_cities, image_url)';
     let { data } = await supabase.from('bookings').insert(booking).select(bookingColumns).maybeSingle();
     if (!data) {
       // The mileage and TXID columns arrive with a migration; a booking must still go through before it runs.
@@ -609,7 +609,7 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
         .maybeSingle();
       if (flight) onFlightsChange(flights.map((item) => item.id === (flight as Flight).id ? flight as Flight : item));
     }
-    const { data } = await supabase.from('bookings').update(patch).eq('id', editingBooking.id).select('*, flights(origin_code, destination_code, origin_city, destination_city, airline, airline_code, departure_time, arrival_time, stopover_cities, image_url)').maybeSingle();
+    const { data } = await supabase.from('bookings').update(patch).eq('id', editingBooking.id).select('*, flights(origin_code, destination_code, origin_city, destination_city, airline, airline_code, departure_time, arrival_time, duration, stops, stopover_cities, image_url)').maybeSingle();
     if (data) onBookingsChange(bookings.map((booking) => booking.id === editingBooking.id ? data as Booking : booking));
     setEditingBooking(null);
   };
@@ -776,14 +776,14 @@ function CheckIn({ onBack, onComplete }: { onBack: () => void; onComplete: (book
     const form = new FormData(event.currentTarget);
     const reference = String(form.get('reference')).trim().toUpperCase();
     const email = String(form.get('email')).trim().toLowerCase();
-    const { data } = await supabase.from('bookings').select('*, flights(origin_code, destination_code, origin_city, destination_city, airline, airline_code, departure_time, arrival_time, stopover_cities, image_url, approved)').eq('booking_reference', reference).ilike('passenger_email', email).maybeSingle();
+    const { data } = await supabase.from('bookings').select('*, flights(origin_code, destination_code, origin_city, destination_city, airline, airline_code, departure_time, arrival_time, duration, stops, stopover_cities, image_url, approved)').eq('booking_reference', reference).ilike('passenger_email', email).maybeSingle();
     if (!data) { setError('We could not find that booking. Check the reference and email, then try again.'); return; }
     if (data.flights && !data.flights.approved) { setError('This flight has not been approved for check-in yet. Please wait for admin approval.'); return; }
     if (data.checkin_status === 'checked_in') { onComplete(data as Booking); return; }
     const seat = `${Math.floor(Math.random() * 28) + 2}${['A', 'B', 'C', 'D', 'E', 'F'][Math.floor(Math.random() * 6)]}`;
     const boardingGroup = ['A', 'B', 'C'][Math.floor(Math.random() * 3)];
     const ticketNumber = `FY-${Date.now().toString().slice(-8)}`;
-    const { data: updated } = await supabase.from('bookings').update({ checkin_status: 'checked_in', checked_in_at: new Date().toISOString(), seat_number: seat, boarding_group: boardingGroup, ticket_number: ticketNumber }).eq('id', data.id).select('*, flights(origin_code, destination_code, origin_city, destination_city, airline, airline_code, departure_time, arrival_time, stopover_cities, image_url)').maybeSingle();
+    const { data: updated } = await supabase.from('bookings').update({ checkin_status: 'checked_in', checked_in_at: new Date().toISOString(), seat_number: seat, boarding_group: boardingGroup, ticket_number: ticketNumber }).eq('id', data.id).select('*, flights(origin_code, destination_code, origin_city, destination_city, airline, airline_code, departure_time, arrival_time, duration, stops, stopover_cities, image_url)').maybeSingle();
     if (!updated) { setError('Check-in could not be completed. Please try again.'); return; }
     onComplete(updated as Booking);
   };
@@ -799,7 +799,7 @@ function BoardingPass({ booking, onBack, onCheckInAgain }: { booking: Booking; o
 
 function exportManifest(bookings: Booking[]) { const headers = ['Reference', 'Passenger', 'Email', 'Phone', 'Route', 'Travel date', 'Passengers', 'Total', 'Status', 'Seat']; const rows = bookings.map((booking) => [booking.booking_reference, booking.passenger_name, booking.passenger_email, booking.passenger_phone ?? '', booking.flights ? `${booking.flights.origin_city} to ${booking.flights.destination_city}` : '', booking.travel_date, booking.passengers, booking.total_amount, booking.status, booking.seat_number ?? '']); const csv = [headers, ...rows].map((row) => row.map((value) => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\n'); const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); link.download = `flyero-manifest-${new Date().toISOString().slice(0, 10)}.csv`; link.click(); URL.revokeObjectURL(link.href); }
 
-function ManifestManager({ bookings, onBookingsChange }: { bookings: Booking[]; onBookingsChange: (bookings: Booking[]) => void }) { const [editing, setEditing] = useState<string | null>(null); const [name, setName] = useState(''); const [email, setEmail] = useState(''); const save = async (booking: Booking) => { const { data } = await supabase.from('bookings').update({ passenger_name: name.trim(), passenger_email: email.trim() }).eq('id', booking.id).select('*, flights(origin_code, destination_code, origin_city, destination_city, airline, airline_code, departure_time, arrival_time, stopover_cities, image_url)').maybeSingle(); if (data) onBookingsChange(bookings.map((item) => item.id === booking.id ? data as Booking : item)); setEditing(null); }; return <section className="panel full-panel manifest-panel"><div className="panel-heading"><div><span className="eyebrow coral"><span /> Manifest tools</span><h2>Passenger manifest</h2><p>Review traveller details, make corrections, or download the current manifest.</p></div><button className="outline-button" onClick={() => exportManifest(bookings)}>Export CSV</button></div><div className="manifest-list">{bookings.map((booking) => editing === booking.id ? <div className="manifest-edit" key={booking.id}><input value={name} onChange={(event) => setName(event.target.value)} /><input value={email} onChange={(event) => setEmail(event.target.value)} /><button className="primary-button small-button" onClick={() => void save(booking)}>Save</button><button className="back-link" onClick={() => setEditing(null)}>Cancel</button></div> : <div className="manifest-row" key={booking.id}><div><strong>{booking.passenger_name}</strong><small>{booking.passenger_email} · {booking.passenger_phone ?? 'No phone'}</small></div><span>{booking.seat_number ?? 'Seat pending'}</span><button className="outline-button small-button" onClick={() => { setEditing(booking.id); setName(booking.passenger_name); setEmail(booking.passenger_email); }}>Edit</button></div>)}</div></section>; }
+function ManifestManager({ bookings, onBookingsChange }: { bookings: Booking[]; onBookingsChange: (bookings: Booking[]) => void }) { const [editing, setEditing] = useState<string | null>(null); const [name, setName] = useState(''); const [email, setEmail] = useState(''); const save = async (booking: Booking) => { const { data } = await supabase.from('bookings').update({ passenger_name: name.trim(), passenger_email: email.trim() }).eq('id', booking.id).select('*, flights(origin_code, destination_code, origin_city, destination_city, airline, airline_code, departure_time, arrival_time, duration, stops, stopover_cities, image_url)').maybeSingle(); if (data) onBookingsChange(bookings.map((item) => item.id === booking.id ? data as Booking : item)); setEditing(null); }; return <section className="panel full-panel manifest-panel"><div className="panel-heading"><div><span className="eyebrow coral"><span /> Manifest tools</span><h2>Passenger manifest</h2><p>Review traveller details, make corrections, or download the current manifest.</p></div><button className="outline-button" onClick={() => exportManifest(bookings)}>Export CSV</button></div><div className="manifest-list">{bookings.map((booking) => editing === booking.id ? <div className="manifest-edit" key={booking.id}><input value={name} onChange={(event) => setName(event.target.value)} /><input value={email} onChange={(event) => setEmail(event.target.value)} /><button className="primary-button small-button" onClick={() => void save(booking)}>Save</button><button className="back-link" onClick={() => setEditing(null)}>Cancel</button></div> : <div className="manifest-row" key={booking.id}><div><strong>{booking.passenger_name}</strong><small>{booking.passenger_email} · {booking.passenger_phone ?? 'No phone'}</small></div><span>{booking.seat_number ?? 'Seat pending'}</span><button className="outline-button small-button" onClick={() => { setEditing(booking.id); setName(booking.passenger_name); setEmail(booking.passenger_email); }}>Edit</button></div>)}</div></section>; }
 
 function Metric({ icon, label, value, trend }: { icon: React.ReactNode; label: string; value: string; trend: string }) { return <div className="metric-card"><span className="metric-icon">{icon}</span><small>{label}</small><strong>{value}</strong><span className="metric-trend">{trend}</span></div>; }
 function BookingLine({ booking }: { booking: Booking }) { return <div className="booking-line"><span className="avatar">{booking.passenger_name.slice(0, 1).toUpperCase()}</span><div><strong>{booking.passenger_name}</strong><small>{booking.flights ? `${booking.flights.origin_city} → ${booking.flights.destination_city}` : 'Flight booking'}</small></div><b>{money(Number(booking.total_amount))}</b><span className={`status-dot ${booking.status}`}>{booking.status}</span></div>; }

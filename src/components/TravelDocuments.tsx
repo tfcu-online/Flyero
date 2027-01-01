@@ -38,6 +38,44 @@ const shortDate = (value: string) =>
     year: "numeric",
   });
 
+const compactDate = (value: string) =>
+  new Date(`${value}T12:00:00`).toLocaleDateString("en-US", {
+    weekday: "short",
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+
+const isoDate = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+const clockMinutes = (value?: string | null) => {
+  const match = /^(\d{1,2}):(\d{2})/.exec(value ?? "");
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+};
+
+const durationMinutes = (value?: string | null) => {
+  const hours = /(\d+)\s*h/i.exec(value ?? "");
+  const minutes = /(\d+)\s*m/i.exec(value ?? "");
+  if (!hours && !minutes) return null;
+  return (hours ? Number(hours[1]) * 60 : 0) + (minutes ? Number(minutes[1]) : 0);
+};
+
+/** Local date the aircraft lands, worked out from the block time. */
+const arrivalDate = (travelDate: string, departure?: string | null, arrival?: string | null, duration?: string | null) => {
+  const depart = clockMinutes(departure);
+  const block = durationMinutes(duration);
+  let days = 0;
+  if (depart !== null && block !== null) days = Math.floor((depart + block) / 1440);
+  else {
+    const land = clockMinutes(arrival);
+    if (depart !== null && land !== null && land <= depart) days = 1;
+  }
+  const date = new Date(`${travelDate}T12:00:00`);
+  date.setDate(date.getDate() + days);
+  return isoDate(date);
+};
+
 export const verifyUrl = (reference: string) => {
   const origin =
     typeof window !== "undefined" && window.location.origin
@@ -53,7 +91,7 @@ const BOARDING_WIDTH = 768;
 const BOARDING_HEIGHT = 312;
 
 const footerNotice =
-  "Arrive at the airport 2 hours before departure · Gate closes 30 minutes before boarding";
+  "Arrive 2 hours before departure · Gate closes 30 minutes before boarding";
 
 const ruleGradient = "linear-gradient(90deg, #ff3b3b 0%, #a13bff 45%, #3b6bff 100%)";
 
@@ -111,13 +149,24 @@ export function buildDocumentHtml(
   const stopoverLabel = stopoverCities.length
     ? stopoverCities.join(" -> ")
     : "Non-stop";
+  const stopCount = stopoverCities.length;
+  const stopsCell = stopCount
+    ? `${stopCount} stop${stopCount > 1 ? "s" : ""} · via ${stopoverLabel}`
+    : "Non-stop";
+  const landingDate = arrivalDate(
+    booking.travel_date,
+    booking.flights?.departure_time,
+    booking.flights?.arrival_time,
+    booking.flights?.duration,
+  );
 
   // Shared reset: every document renders upright, non-italic text on a single baseline grid.
   const baseCss = `
     .flydoc, .flydoc * { font-style: normal; font-synthesis: none; box-sizing: border-box; }
     .flydoc { display: flex; flex-direction: column; overflow: hidden; background: #ffffff; color: #101d3d; font-family: "Helvetica Neue", Arial, Helvetica, sans-serif; border-radius: 0; border: 0; }
     .flydoc .brand { font-weight: 800; letter-spacing: -0.4px; }
-    .flydoc .brand span { color: #ff3b3b; }
+    .flydoc .brand .word { color: inherit; }
+    .flydoc .brand .dot { color: #ff3b3b; }
     .flydoc .plane { display: block; flex: none; }
     .flydoc .qr { display: block; border: 0; border-radius: 0; box-shadow: none; padding: 0; background: #fff; }
     .flydoc .rule { width: 100%; background: ${ruleGradient}; flex: none; }
@@ -125,14 +174,15 @@ export function buildDocumentHtml(
     .flydoc .status svg, .flydoc .bar svg { display: block; flex: none; }
     .flydoc .brand-logo { display: block; border-radius: 5px; background: #ffffff; object-fit: contain; }
     .flydoc .status b { font-weight: 800; letter-spacing: 3px; text-transform: uppercase; }
+    /* Padding does the centring so the label keeps equal space above and below. */
+    .flydoc .badge { display: inline-block; font-weight: 800; text-transform: uppercase; color: #0b1736; background: #f4b400; letter-spacing: 1.5px; line-height: 1; text-align: center; }
     .flydoc .status-light b { color: #16a34a; }
     .flydoc .status-dark b { color: #4ade80; }
     .flydoc .soft { color: #7b88a1; font-style: italic; font-synthesis: style; }
-    .flydoc .bar { background: #ff3b3b; color: #ffffff; display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 18px; flex: none; }
-    .flydoc .bar .bar-icon { display: block; line-height: 0; }
-    .flydoc .bar .bar-note { flex: 1 1 auto; text-align: center; white-space: nowrap; color: #ffffff; line-height: 1; }
+    .flydoc .bar { background: #ff3b3b; color: #ffffff; display: flex; flex-wrap: nowrap; align-items: center; justify-content: space-between; gap: 12px; padding: 0 18px; flex: none; }
+    .flydoc .bar .bar-icon { display: block; line-height: 0; flex: none; }
+    .flydoc .bar .bar-note { flex: 1 1 auto; min-width: 0; text-align: center; white-space: nowrap; overflow: hidden; color: #ffffff; line-height: 1; align-self: center; }
     .flydoc .bar .bar-logo { width: 16px; height: 16px; border-radius: 4px; background: #ffffff; display: block; flex: none; }
-    .flydoc .head .badge { font-weight: 800; text-transform: uppercase; color: #0b1736; background: #f4b400; letter-spacing: 1.5px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; text-align: center; }
   `;
 
   if (isBoarding) {
@@ -142,7 +192,7 @@ export function buildDocumentHtml(
       ["Airline", airline],
       ["Class", "Economy"],
       ["Group", `Group ${booking.boarding_group ?? "--"}`],
-      ["Gate closes", `<span class="soft">30 min before</span>`],
+      ["Stopovers", stopsCell],
     ]
       .map(
         ([label, value]) =>
@@ -153,14 +203,17 @@ export function buildDocumentHtml(
     return `<div class="flydoc" xmlns="http://www.w3.org/1999/xhtml">
     <style>
       ${baseCss}
-      .flydoc { width: ${BOARDING_WIDTH}px; height: ${BOARDING_HEIGHT}px; }
+      /* Boarding pass stock is a rounded card, unlike the square A4 e-ticket. */
+      .flydoc { width: ${BOARDING_WIDTH}px; height: ${BOARDING_HEIGHT}px; border-radius: 18px; }
+      .flydoc .head { border-radius: 18px 18px 0 0; }
+      .flydoc .bar { border-radius: 0 0 18px 18px; }
       .flydoc .head { display: block; position: relative; background-image: url('${esc(photo)}'); background-size: cover; background-position: center; color: #fff; padding: 12px 22px 11px; }
       .flydoc .head:before { content: ''; position: absolute; inset: 0; background: linear-gradient(112deg, rgba(6, 16, 44, 0.96) 20%, rgba(9, 26, 74, 0.9) 62%, rgba(12, 40, 110, 0.78)); }
       .flydoc .head > * { position: relative; }
       .flydoc .head-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
       .flydoc .head .brand { font-size: 19px; display: inline-flex; align-items: center; gap: 8px; line-height: 1; }
       .flydoc .head-right { display: flex; align-items: center; gap: 12px; }
-      .flydoc .head .badge { font-size: 8.5px; height: 22px; padding: 0 13px; }
+      .flydoc .head .badge { font-size: 8.5px; padding: 7px 13px; }
       .flydoc .head .ref { font-size: 11.5px; font-weight: 800; letter-spacing: 1.4px; color: #ffffff; white-space: nowrap; line-height: 1; display: inline-flex; align-items: center; }
       .flydoc .rule { height: 5px; }
       .flydoc .body { flex: 1; display: grid; grid-template-columns: 1fr 156px; gap: 16px; padding: 13px 22px 11px; position: relative; }
@@ -170,7 +223,7 @@ export function buildDocumentHtml(
       .flydoc .col { display: flex; flex-direction: column; gap: 7px; min-width: 0; }
       .flydoc .route { display: grid; grid-template-columns: auto 1fr auto; align-items: end; gap: 12px; }
       .flydoc .route .port b { display: block; font-size: 24px; font-weight: 800; color: #0b1736; line-height: 1; letter-spacing: -0.5px; }
-      .flydoc .route .port span { display: block; font-size: 9px; color: #6b7a95; margin-top: 2px; }
+      .flydoc .route .port span { display: block; font-size: 8.5px; color: #6b7a95; margin-top: 2px; white-space: nowrap; }
       .flydoc .route .port.right { text-align: right; }
       .flydoc .route .flightpath { position: relative; border-top: 1px solid #c9d4ec; margin-bottom: 16px; }
       .flydoc .route .flightpath:after { content: ''; position: absolute; right: 0; top: -5px; border-left: 9px solid #ff3b3b; border-top: 4.5px solid transparent; border-bottom: 4.5px solid transparent; }
@@ -190,7 +243,7 @@ export function buildDocumentHtml(
     </style>
     <div class="head">
       <div class="head-top">
-        <span class="brand"><img class="brand-logo" src="${esc(brandMark())}" style="width:18px;height:18px" />Flyero<span>.</span></span>
+        <span class="brand"><img class="brand-logo" src="${esc(brandMark())}" style="width:18px;height:18px" /><span class="word">Flyero<span class="dot">.</span></span></span>
         <span class="head-right"><span class="badge">${esc(badge)}</span><span class="ref">REF ${esc(booking.booking_reference)}</span></span>
       </div>
     </div>
@@ -198,9 +251,9 @@ export function buildDocumentHtml(
     <div class="body">
       <div class="col">
         <div class="route">
-          <div class="port"><b>${esc(originCode)}</b><span>${esc(departureTime)} departs</span></div>
+          <div class="port"><b>${esc(originCode)}</b><span>${esc(departureTime)} departs · ${esc(shortDate(booking.travel_date))}</span></div>
           <i class="flightpath"></i>
-          <div class="port right"><b>${esc(destinationCode)}</b><span>${esc(arrivalTime)} arrives</span></div>
+          <div class="port right"><b>${esc(destinationCode)}</b><span>${esc(arrivalTime)} arrives · ${esc(shortDate(landingDate))}</span></div>
         </div>
         <div class="name"><small>Passenger</small>${esc(booking.passenger_name)}</div>
         <div class="grid">${cells}</div>
@@ -241,14 +294,15 @@ export function buildDocumentHtml(
   return `<div class="flydoc" xmlns="http://www.w3.org/1999/xhtml">
     <style>
       ${baseCss}
-      .flydoc { width: ${ETICKET_WIDTH}px; height: ${ETICKET_HEIGHT}px; }
+      /* A4 paper: square corners, no card rounding. */
+      .flydoc { width: ${ETICKET_WIDTH}px; height: ${ETICKET_HEIGHT}px; border-radius: 0; }
       .flydoc .head { display: block; position: relative; background-image: url('${esc(photo)}'); background-size: cover; background-position: center; color: #fff; padding: 26px 34px 24px; min-height: 214px; }
       .flydoc .head:before { content: ''; position: absolute; inset: 0; background: linear-gradient(112deg, rgba(6, 16, 44, 0.96) 20%, rgba(9, 26, 74, 0.9) 62%, rgba(12, 40, 110, 0.78)); }
       .flydoc .head > * { position: relative; }
       .flydoc .head-top { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
       .flydoc .head .brand { font-size: 25px; display: inline-flex; align-items: center; gap: 10px; line-height: 1; }
       .flydoc .head-right { display: flex; align-items: center; gap: 14px; }
-      .flydoc .head .badge { font-size: 10.5px; height: 26px; padding: 0 18px; }
+      .flydoc .head .badge { font-size: 10.5px; padding: 8px 18px; }
       .flydoc .head .ref { font-size: 15px; font-weight: 800; letter-spacing: 1.8px; color: #ffffff; white-space: nowrap; line-height: 1; display: inline-flex; align-items: center; }
       .flydoc .head-title { display: flex; align-items: center; gap: 20px; margin-top: 26px; }
       .flydoc .head h1 { margin: 0; font-size: 54px; line-height: 1; font-weight: 800; letter-spacing: -1.4px; text-transform: uppercase; }
@@ -271,6 +325,7 @@ export function buildDocumentHtml(
       .flydoc .route .time.right { text-align: right; }
       .flydoc .route .times small { display: block; font-size: 8.5px; letter-spacing: 1.3px; text-transform: uppercase; color: #7b88a1; }
       .flydoc .route .times b { display: block; font-size: 30px; font-weight: 800; color: #0b1736; line-height: 1.1; margin-top: 3px; }
+      .flydoc .route .times span { display: block; font-size: 10px; letter-spacing: 0.6px; color: #4d5b75; margin-top: 2px; }
       .flydoc .route .meta { display: flex; justify-content: space-between; margin-top: 14px; padding-top: 12px; border-top: 1px solid #eef2fa; font-size: 10px; letter-spacing: 1.1px; text-transform: uppercase; color: #5b6a86; }
       .flydoc .qr-col { display: flex; flex-direction: column; align-items: center; gap: 10px; }
       .flydoc .qr-col .qr { width: 218px; height: 218px; }
@@ -293,7 +348,7 @@ export function buildDocumentHtml(
     </style>
     <div class="head">
       <div class="head-top">
-        <span class="brand"><img class="brand-logo" src="${esc(brandMark())}" style="width:24px;height:24px" />Flyero<span>.</span></span>
+        <span class="brand"><img class="brand-logo" src="${esc(brandMark())}" style="width:24px;height:24px" /><span class="word">Flyero<span class="dot">.</span></span></span>
         <span class="head-right"><span class="badge">${esc(badge)}</span><span class="ref">REF ${esc(booking.booking_reference)}</span></span>
       </div>
       <div class="head-title"><h1>${esc(title)}</h1></div>
@@ -310,10 +365,10 @@ export function buildDocumentHtml(
             <div class="port right"><b>${esc(destinationCode)}</b><span>${esc(destination)}</span></div>
           </div>
           <div class="times">
-            <div class="time"><small>Departure</small><b>${esc(departureTime)}</b></div>
-            <div class="time right"><small>Arrival</small><b>${esc(arrivalTime)}</b></div>
+            <div class="time"><small>Departure</small><b>${esc(departureTime)}</b><span>${esc(compactDate(booking.travel_date))}</span></div>
+            <div class="time right"><small>Arrival</small><b>${esc(arrivalTime)}</b><span>${esc(compactDate(landingDate))}</span></div>
           </div>
-          <div class="meta"><span>${esc(longDate(booking.travel_date))}</span><span>${esc(stopoverCities.length ? `Via ${stopoverLabel}` : "Non-stop")}</span></div>
+          <div class="meta"><span>Flight time ${esc(booking.flights?.duration ?? "--")}</span><span>${esc(stopsCell)}</span></div>
         </div>
         <div class="qr-col">
           <img class="qr" src="${esc(qrDataUrl)}" />
@@ -378,7 +433,8 @@ async function renderDocumentNow(
     await document.fonts.ready;
     const canvas = await html2canvas(node, {
       scale: 2.4,
-      backgroundColor: "#ffffff",
+      // A transparent backdrop lets the rounded boarding-pass stock keep its corners.
+      backgroundColor: kind === "boarding" ? undefined : "#ffffff",
       useCORS: true,
       logging: false,
     });
