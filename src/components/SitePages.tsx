@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import type { Flight } from '@/App';
 import { fetchLiveNearby } from '@/lib/liveFlights';
+import { AirlineLogo } from "@/components/AirlineLogo";
 
 const money = (value: number) => `$${value.toLocaleString('en-US')}`;
 
@@ -73,7 +74,7 @@ export function DealsPage({ flights, onBook, onSearch }: DealProps) {
                   </div>
                   <div className="deal-body">
                     <div className="airline-line">
-                      <img className="mini-logo" src={`https://pics.avs.io/200/200/${flight.airline_code}.png`} alt="" />
+                      <AirlineLogo className="mini-logo" code={flight.airline_code} />
                       <span>{flight.airline}</span>
                     </div>
                     <span className="muted">{flight.cabin ?? 'Economy'} · Round trip</span>

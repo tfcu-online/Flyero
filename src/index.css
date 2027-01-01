@@ -683,3 +683,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .policy-nav a { font-size: .78rem; padding: 7px 11px; border: 1px solid rgba(255, 255, 255, .1); }
   .policy-footer { margin-top: 32px; }
 }
+
+/* Airline logos: bigger inside their tile so the real mark is legible */
+.mini-logo { width: 40px; height: 36px; padding: 0; }
+.large-logo { width: 46px; height: 46px; padding: 0; }
+.mini-logo.airline-logo-image img, .large-logo.airline-logo-image img { padding: 4% !important; }
