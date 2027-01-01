@@ -169,11 +169,6 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'auto' });
   };
 
-  const scrollToSection = (id: string) => {
-    setIsMenuOpen(false);
-    window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 60);
-  };
-
   const [mileageCredits, setMileageCredits] = useState(0);
 
   useEffect(() => {
@@ -230,7 +225,7 @@ function App() {
       setSearchResults(liveResults.map(liveFlightToFlight));
       
     } catch {
-      
+      // A provider outage leaves the saved catalogue results in place.
     } finally {
       setIsSearching(false);
     }
@@ -269,6 +264,8 @@ function App() {
       passengers,
       total_amount: Number(form.get('total_amount') ?? (selectedFlight.price * passengers + Number(form.get('checked_bags') ?? 0) * 65 + (form.get('priority_boarding') === 'true' ? 29 : 0) + (form.get('travel_insurance') === 'true' ? 42 : 0))),
       seat_number: String(form.get('seat_number')),
+      boarding_group: ['A', 'B', 'C'][Math.floor(Math.random() * 3)],
+      ticket_number: `FY-${Date.now().toString().slice(-8)}`,
       checked_bags: Number(form.get('checked_bags') ?? 0),
       priority_boarding: form.get('priority_boarding') === 'true',
       travel_insurance: form.get('travel_insurance') === 'true',
@@ -283,9 +280,10 @@ function App() {
     let { data } = await supabase.from('bookings').insert(booking).select(bookingColumns).maybeSingle();
     if (!data) {
       // The mileage and TXID columns arrive with a migration; a booking must still go through before it runs.
-      const fallback = Object.fromEntries(Object.entries(booking).filter(([key]) => !['payment_txid', 'mileage_used', 'payment_proof_path'].includes(key)));
+      const fallback = Object.fromEntries(Object.entries(booking).filter(([key]) => !['payment_txid', 'mileage_used', 'payment_proof_path', 'boarding_group', 'ticket_number'].includes(key)));
       ({ data } = await supabase.from('bookings').insert(fallback).select(bookingColumns).maybeSingle());
     }
+    let created: Booking | null = null;
     if (data) {
       if (booking.mileage_used > 0 && currentUser) {
         const remaining = Math.max(0, mileageCredits - booking.mileage_used);
@@ -294,14 +292,21 @@ function App() {
       }
       setBookings((current) => [data as Booking, ...current]);
       const { data: bookedFlight } = await supabase.from('flights').select('*').eq('id', flightId).maybeSingle();
+      created = data as Booking;
       if (bookedFlight) {
         if (!flights.some((flight) => flight.id === bookedFlight.id)) setFlights((current) => [...current, bookedFlight as Flight]);
+        created = { ...created, flights: bookedFlight as Booking['flights'] };
         setBookings((current) => current.map((item) => item.id === (data as Booking).id ? { ...item, flights: bookedFlight } : item));
       }
       void supabase.functions.invoke('send-booking-email', { body: { email: booking.passenger_email, reference, name: booking.passenger_name, origin: selectedFlight.origin_city, destination: selectedFlight.destination_city, travelDate, seat: booking.seat_number, boardingGroup: 'Pending check-in', ticketNumber: reference, total: money(Number(booking.total_amount)) } });
     }
-    setNotice({ title: 'Booking received', message: `Reference ${reference}. Your booking is waiting for our team to confirm the payment, then your e-ticket is issued.` });
-    setView('home');
+    setNotice({ title: 'Booking received', message: `Reference ${reference}. Your boarding pass is ready below. Your e-ticket is issued once our team confirms the payment.` });
+    if (created) {
+      setCheckedBooking(created);
+      setView('boarding');
+    } else {
+      setView('home');
+    }
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -322,9 +327,9 @@ function App() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const openAdmin = () => { if (!currentUser) { openAuth(); return; } void enterAdmin(currentUser); };
-  const openCheckIn = () => { currentUser ? setView('checkin') : openAuth(); setIsMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
-  const openAccount = () => { currentUser ? setView('trips') : openAuth(); setIsMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
-  const openAlerts = () => { currentUser ? setView('alerts') : openAuth(); setIsMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const openCheckIn = () => { if (currentUser) setView('checkin'); else openAuth(); setIsMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const openAccount = () => { if (currentUser) setView('trips'); else openAuth(); setIsMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  const openAlerts = () => { if (currentUser) setView('alerts'); else openAuth(); setIsMenuOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   const completeAuth = (user: User) => { setCurrentUser(user); if (pendingFlight) { setView('checkout'); window.scrollTo({ top: 0, behavior: 'smooth' }); return; } void enterAdmin(user); };
 
   if (isLoading) return <div className="app-shell" />;
@@ -348,6 +353,7 @@ function App() {
         </nav>
         <div className="header-actions">
           <button className="text-button">USD <ChevronDown size={14} /></button>
+          {currentUser && <button className="icon-button" onClick={openAlerts} aria-label="Alerts"><Bell size={17} /></button>}
           <button className="account-button" onClick={openAccount}><UserRound size={16} /> {currentUser ? 'My trips' : 'Sign in'}</button>
           <button className="menu-button" onClick={() => setIsMenuOpen((open) => !open)} aria-label="Open menu">{isMenuOpen ? <X /> : <Menu />}</button>
         </div>
@@ -836,7 +842,7 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
             </div>
           </section>
         )}
-        {tab === 'bookings' && <ManifestManager bookings={bookings} onBookingsChange={onBookingsChange} />}{tab === 'travellers' && <AdminTravellers bookings={bookings} />}{tab === 'site' && isSuper(profile) && <AdminSite />}{tab === 'payments' && isSuper(profile) && <AdminPayments />}{tab === 'notifications' && isSuper(profile) && <AdminNotifications adminId={profile.user_id} />}{tab === 'team' && can(profile, 'team') && <AdminTeam me={profile} />}{tab === 'security' && <AdminSecurity me={profile} />}{editingBooking && <div className="modal-backdrop" onMouseDown={() => setEditingBooking(null)}><form className="modal" onSubmit={saveBooking} onMouseDown={(event) => event.stopPropagation()}><div className="modal-heading"><div><span className="eyebrow coral"><span /> Booking {editingBooking.booking_reference}</span><h2>Modify booking</h2></div><button type="button" onClick={() => setEditingBooking(null)}><X /></button></div><div className="form-grid"><label>Passenger name<input name="passenger_name" defaultValue={editingBooking.passenger_name} required /></label><label>Email<input type="email" name="passenger_email" defaultValue={editingBooking.passenger_email ?? ''} required /></label><label>Phone<input name="passenger_phone" defaultValue={editingBooking.passenger_phone ?? ''} /></label><label>Travel date<input type="date" name="travel_date" defaultValue={editingBooking.travel_date} required /></label><label>Gender<select name="passenger_gender" defaultValue={editingBooking.passenger_gender ?? 'Female'}><option>Female</option><option>Male</option><option>Prefer not to say</option></select></label><label>Airline<input name="airline" defaultValue={editingBooking.flights?.airline ?? ''} placeholder="e.g. British Airways" /></label><label>Airline code<input name="airline_code" maxLength={3} defaultValue={editingBooking.flights?.airline_code ?? ''} placeholder="e.g. BA" /></label><label>Seat<input name="seat_number" defaultValue={editingBooking.seat_number ?? ''} /></label><label>Total (USD)<input type="number" step="0.01" name="total_amount" defaultValue={Number(editingBooking.total_amount)} required /></label><label>Status<select name="status" defaultValue={editingBooking.status}><option value="confirmed">Confirmed</option><option value="pending">Pending</option><option value="cancelled">Cancelled</option></select></label></div><button className="primary-button" type="submit">Save changes</button></form></div>}{showForm && <div className="modal-backdrop" onMouseDown={() => setShowForm(false)}><form className="modal" onSubmit={saveFlight} onMouseDown={(event) => event.stopPropagation()}><div className="modal-heading"><div><span className="eyebrow coral"><span /> {editing ? 'Edit route' : 'New route'}</span><h2>{editing ? 'Update flight' : 'Simulate a flight'}</h2></div><button type="button" onClick={() => setShowForm(false)}><X /></button></div><div className="form-grid"><label>Origin city<input name="origin_city" defaultValue={editing?.origin_city} required /></label><label>Origin code<input name="origin_code" defaultValue={editing?.origin_code} maxLength={3} required /></label><label>Destination city<input name="destination_city" defaultValue={editing?.destination_city} required /></label><label>Destination code<input name="destination_code" defaultValue={editing?.destination_code} maxLength={3} required /></label><label>Country<input name="destination_country" defaultValue={editing?.destination_country} required /></label><label>Airline<input name="airline" defaultValue={editing?.airline} required /></label><label>Airline code<input name="airline_code" defaultValue={editing?.airline_code} maxLength={3} required /></label><label>Price (USD)<input type="number" name="price" defaultValue={editing?.price} required /></label><label>Departure<input name="departure_time" defaultValue={editing?.departure_time} required /></label><label>Arrival<input name="arrival_time" defaultValue={editing?.arrival_time} required /></label><label>Duration<input name="duration" defaultValue={editing?.duration} required /></label><label>Seats<input type="number" name="seats_left" defaultValue={editing?.seats_left ?? 9} required /></label><label className="wide-field">Stopover cities (comma separated)<input name="stopover_cities" defaultValue={editing?.stopover_cities ?? ''} placeholder="e.g. Cairo, Nairobi - leave empty for non-stop" /></label><label className="wide-field">Destination image URL<input name="image_url" defaultValue={editing?.image_url} placeholder="Paste a landscape image URL" /></label></div><button className="primary-button" type="submit">{editing ? 'Save changes' : 'Create flight'}</button></form></div>}</div>
+        {tab === 'bookings' && <ManifestManager bookings={bookings} onBookingsChange={onBookingsChange} />}{tab === 'travellers' && <AdminTravellers bookings={bookings} />}{tab === 'site' && isSuper(profile) && <AdminSite />}{tab === 'payments' && isSuper(profile) && <AdminPayments />}{tab === 'notifications' && isSuper(profile) && <AdminNotifications adminId={profile.user_id} />}{tab === 'team' && can(profile, 'team') && <AdminTeam />}{tab === 'security' && <AdminSecurity me={profile} />}{editingBooking && <div className="modal-backdrop" onMouseDown={() => setEditingBooking(null)}><form className="modal" onSubmit={saveBooking} onMouseDown={(event) => event.stopPropagation()}><div className="modal-heading"><div><span className="eyebrow coral"><span /> Booking {editingBooking.booking_reference}</span><h2>Modify booking</h2></div><button type="button" onClick={() => setEditingBooking(null)}><X /></button></div><div className="form-grid"><label>Passenger name<input name="passenger_name" defaultValue={editingBooking.passenger_name} required /></label><label>Email<input type="email" name="passenger_email" defaultValue={editingBooking.passenger_email ?? ''} required /></label><label>Phone<input name="passenger_phone" defaultValue={editingBooking.passenger_phone ?? ''} /></label><label>Travel date<input type="date" name="travel_date" defaultValue={editingBooking.travel_date} required /></label><label>Gender<select name="passenger_gender" defaultValue={editingBooking.passenger_gender ?? 'Female'}><option>Female</option><option>Male</option><option>Prefer not to say</option></select></label><label>Airline<input name="airline" defaultValue={editingBooking.flights?.airline ?? ''} placeholder="e.g. British Airways" /></label><label>Airline code<input name="airline_code" maxLength={3} defaultValue={editingBooking.flights?.airline_code ?? ''} placeholder="e.g. BA" /></label><label>Seat<input name="seat_number" defaultValue={editingBooking.seat_number ?? ''} /></label><label>Total (USD)<input type="number" step="0.01" name="total_amount" defaultValue={Number(editingBooking.total_amount)} required /></label><label>Status<select name="status" defaultValue={editingBooking.status}><option value="confirmed">Confirmed</option><option value="pending">Pending</option><option value="cancelled">Cancelled</option></select></label></div><button className="primary-button" type="submit">Save changes</button></form></div>}{showForm && <div className="modal-backdrop" onMouseDown={() => setShowForm(false)}><form className="modal" onSubmit={saveFlight} onMouseDown={(event) => event.stopPropagation()}><div className="modal-heading"><div><span className="eyebrow coral"><span /> {editing ? 'Edit route' : 'New route'}</span><h2>{editing ? 'Update flight' : 'Simulate a flight'}</h2></div><button type="button" onClick={() => setShowForm(false)}><X /></button></div><div className="form-grid"><label>Origin city<input name="origin_city" defaultValue={editing?.origin_city} required /></label><label>Origin code<input name="origin_code" defaultValue={editing?.origin_code} maxLength={3} required /></label><label>Destination city<input name="destination_city" defaultValue={editing?.destination_city} required /></label><label>Destination code<input name="destination_code" defaultValue={editing?.destination_code} maxLength={3} required /></label><label>Country<input name="destination_country" defaultValue={editing?.destination_country} required /></label><label>Airline<input name="airline" defaultValue={editing?.airline} required /></label><label>Airline code<input name="airline_code" defaultValue={editing?.airline_code} maxLength={3} required /></label><label>Price (USD)<input type="number" name="price" defaultValue={editing?.price} required /></label><label>Departure<input name="departure_time" defaultValue={editing?.departure_time} required /></label><label>Arrival<input name="arrival_time" defaultValue={editing?.arrival_time} required /></label><label>Duration<input name="duration" defaultValue={editing?.duration} required /></label><label>Seats<input type="number" name="seats_left" defaultValue={editing?.seats_left ?? 9} required /></label><label className="wide-field">Stopover cities (comma separated)<input name="stopover_cities" defaultValue={editing?.stopover_cities ?? ''} placeholder="e.g. Cairo, Nairobi - leave empty for non-stop" /></label><label className="wide-field">Destination image URL<input name="image_url" defaultValue={editing?.image_url} placeholder="Paste a landscape image URL" /></label></div><button className="primary-button" type="submit">{editing ? 'Save changes' : 'Create flight'}</button></form></div>}</div>
       </div>
     </main>; }
 

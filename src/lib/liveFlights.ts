@@ -11,13 +11,6 @@ export type LiveFlight = {
   destinationCode: string;
 };
 
-type OpenSkyState = [
-  number, string, string, string, number, number, number, number | null,
-  boolean, number | null, number | null, number | null, number | null,
-  number | null, number | null, number | null, number | null, number | null
-];
-
-type OpenSkyResponse = { time: number; states: OpenSkyState[] | null };
 
 // Callsigns carry the ICAO code; the logo CDN is keyed by IATA, so both are kept here.
 const airlines: Record<string, { name: string; iata: string }> = {

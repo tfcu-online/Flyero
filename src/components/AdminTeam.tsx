@@ -3,13 +3,11 @@ import { Check, KeyRound, Lock, ShieldCheck, Trash2, UserPlus, Users } from 'luc
 import { supabase } from '@/lib/supabase';
 import {
   ADMIN_TITLES, PERMISSIONS, findTravellerAccount, isSuper, listAdmins, removeAdmin,
-  saveAdmin, setAdminActive, startTotpEnrolment,
+  saveAdmin, startTotpEnrolment,
   type AdminProfile, type Permission,
 } from '@/lib/admin';
 
-type Props = { me: AdminProfile };
-
-export function AdminTeam({ me }: Props) {
+export function AdminTeam() {
   const [admins, setAdmins] = useState<AdminProfile[]>([]);
   const [adding, setAdding] = useState(false);
   const [email, setEmail] = useState('');
