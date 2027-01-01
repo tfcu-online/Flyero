@@ -128,7 +128,7 @@ const statusLabel = (status: string) => {
   const value = status.toLowerCase();
   if (value === 'confirmed') return 'Confirmed';
   if (value === 'cancelled') return 'Cancelled';
-  return 'Processing';
+  return 'Waiting';
 };
 
 export function TripsScreen({ user, bookings, onBack, onCheckIn, onSignOut }: { user: User; bookings: AccountBooking[]; onBack: () => void; onCheckIn: () => void; onSignOut: () => void }) {

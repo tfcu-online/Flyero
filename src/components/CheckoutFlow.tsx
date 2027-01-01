@@ -20,6 +20,8 @@ const isCrypto = (method?: PaymentMethod) =>
 
 const APP_KINDS = ['venmo', 'paypal', 'cashapp', 'cash_app', 'chime', 'zelle', 'wise', 'revolut'];
 
+const countLabel = (count: number) => `${count} ${count === 1 ? 'method' : 'methods'}`;
+
 function groupOf(method: PaymentMethod) {
   const kind = (method.kind ?? '').toLowerCase();
   if (CRYPTO_KINDS.includes(kind)) return 'crypto';
@@ -65,7 +67,7 @@ function PaymentPicker({ methods, method, onPick }: { methods: PaymentMethod[]; 
               <span className="payment-group-icon">{group.icon}</span>
               <span className="payment-group-copy">
                 <strong>{group.label}</strong>
-                <small>{inside && chosen ? chosen.label : `${group.items.length} methods · ${group.hint}`}</small>
+                <small>{inside && chosen ? chosen.label : `${countLabel(group.items.length)} · ${group.hint}`}</small>
               </span>
               <ChevronDown size={17} className="payment-group-arrow" />
             </button>
@@ -74,12 +76,16 @@ function PaymentPicker({ methods, method, onPick }: { methods: PaymentMethod[]; 
         );
       })}
       {singles.length > 0 && (
-        <div className="payment-group singles">
-          <div className="payment-group-head static">
-            <span className="payment-group-icon">{singles.some((entry) => groupOf(entry) === 'other' && /bank/i.test(entry.kind)) ? <Landmark size={17} /> : <CreditCard size={17} />}</span>
-            <span className="payment-group-copy"><strong>Bank or card</strong><small>Transfer or card payment</small></span>
-          </div>
-          <div className="payment-group-body">{singles.map((item) => <PaymentChoice key={item.id} item={item} method={method} onPick={onPick} />)}</div>
+        <div className={`payment-group singles ${open === 'singles' ? 'open' : ''} ${busiest === 'other' ? 'selected' : ''}`}>
+          <button type="button" className="payment-group-head" onClick={() => setOpen(open === 'singles' ? null : 'singles')} aria-expanded={open === 'singles'}>
+            <span className="payment-group-icon">{singles.some((entry) => /bank/i.test(entry.kind)) ? <Landmark size={17} /> : <CreditCard size={17} />}</span>
+            <span className="payment-group-copy">
+              <strong>Bank or card</strong>
+              <small>{busiest === 'other' && chosen ? chosen.label : `${countLabel(singles.length)} · Transfer or card payment`}</small>
+            </span>
+            <ChevronDown size={17} className="payment-group-arrow" />
+          </button>
+          {open === 'singles' && <div className="payment-group-body">{singles.map((item) => <PaymentChoice key={item.id} item={item} method={method} onPick={onPick} />)}</div>}
         </div>
       )}
     </div>
@@ -137,5 +143,5 @@ export function EnhancedCheckout({ flight, travelDate, passengers, setTravelDate
           {(() => {
             const chosen = methods.find((entry) => entry.kind === method);
             return chosen && isCrypto(chosen) ? <WalletQr value={chosen.details ?? ''} label={chosen.label} /> : null;
-          })()}</>}{method && <p className="payment-note"><ShieldCheck size={15} /> Send the exact fare with your booking reference. Our team confirms every payment before your e-ticket is issued, so the status stays pending until an admin approves it.</p>}</div><button className="primary-button confirm-button" type="submit"><ShieldCheck size={18} /> Submit booking for confirmation</button><p className="secure-note"><ShieldCheck size={15} /> Your booking is reviewed by our team before the e-ticket is issued.</p></form></section><aside className="booking-summary"><span className="summary-label">Your selected flight</span><img src={flight.image_url} alt={flight.destination_city} /><div className="summary-destination"><div><small>{flight.origin_code}</small><strong>{flight.origin_city}</strong></div><ArrowRight /><div><small>{flight.destination_code}</small><strong>{flight.destination_city}</strong></div></div><div className="summary-detail"><span><Clock3 size={16} /> {flight.duration}</span><span><Plane size={16} /> {flight.stops}</span><span>Seat {seat} · {dateLabel(travelDate)}</span></div><div className="summary-airline"><AirlineLogo className="large-logo" code={flight.airline_code} /><span>{flight.airline}<small className="summary-sub"><span>{flight.cabin}</span><span>{flight.seats_left} seats left</span></small></span></div><div className="summary-breakdown"><span>Flight × {passengers}<b>{money(flight.price * passengers)}</b></span>{bags > 0 && <span>Checked bag × {bags}<b>{money(bags * addons.bags)}</b></span>}{priority && <span>Priority boarding<b>{money(addons.priority)}</b></span>}{insurance && <span>Travel insurance<b>{money(addons.insurance)}</b></span>}</div><div className="summary-total"><span>Total fare</span><strong>{money(total)}</strong><small>Taxes included · secure checkout</small><span className="paid-badge pending"><i><ArrowRight size={13} strokeWidth={3} /></i>Processing</span></div></aside></div></main>;
+          })()}</>}{method && <p className="payment-note"><ShieldCheck size={15} /> Send the exact fare with your booking reference. Our team confirms every payment before your e-ticket is issued, so your booking shows as waiting until an admin approves the payment.</p>}</div><button className="primary-button confirm-button" type="submit"><ShieldCheck size={18} /> Submit booking for confirmation</button><p className="secure-note"><ShieldCheck size={15} /> Your booking is reviewed by our team before the e-ticket is issued.</p></form></section><aside className="booking-summary"><span className="summary-label">Your selected flight</span><img src={flight.image_url} alt={flight.destination_city} /><div className="summary-destination"><div><small>{flight.origin_code}</small><strong>{flight.origin_city}</strong></div><ArrowRight /><div><small>{flight.destination_code}</small><strong>{flight.destination_city}</strong></div></div><div className="summary-detail"><span><Clock3 size={16} /> {flight.duration}</span><span><Plane size={16} /> {flight.stops}</span><span>Seat {seat} · {dateLabel(travelDate)}</span></div><div className="summary-airline"><AirlineLogo className="large-logo" code={flight.airline_code} /><span>{flight.airline}<small className="summary-sub"><span>{flight.cabin}</span><span>{flight.seats_left} seats left</span></small></span></div><div className="summary-breakdown"><span>Flight × {passengers}<b>{money(flight.price * passengers)}</b></span>{bags > 0 && <span>Checked bag × {bags}<b>{money(bags * addons.bags)}</b></span>}{priority && <span>Priority boarding<b>{money(addons.priority)}</b></span>}{insurance && <span>Travel insurance<b>{money(addons.insurance)}</b></span>}</div><div className="summary-total"><span>Total fare</span><strong>{money(total)}</strong><small>Taxes included · secure checkout</small><span className="paid-badge pending"><i><ArrowRight size={13} strokeWidth={3} /></i>Waiting for confirmation</span></div></aside></div></main>;
 }

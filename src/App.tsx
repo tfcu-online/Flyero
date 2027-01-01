@@ -254,7 +254,7 @@ function App() {
       }
       void supabase.functions.invoke('send-booking-email', { body: { email: booking.passenger_email, reference, name: booking.passenger_name, origin: selectedFlight.origin_city, destination: selectedFlight.destination_city, travelDate, seat: booking.seat_number, boardingGroup: 'Pending check-in', ticketNumber: reference, total: money(Number(booking.total_amount)) } });
     }
-    setNotice({ title: 'Booking received', message: `Reference ${reference}. We are confirming your payment and will issue your e-ticket as soon as it clears.` });
+    setNotice({ title: 'Booking received', message: `Reference ${reference}. Your booking is waiting for our team to confirm the payment, then your e-ticket is issued.` });
     setView('home');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -472,7 +472,7 @@ function Results({ flights, origin, destination, query, setQuery, onBack, onBook
       <div className="results-layout">
         <aside className="filters">
           <span className="eyebrow coral"><span /> Refine search</span>
-          <h2>Find your<br />best flight</h2>
+          <h2>Find your <br />best flight</h2>
           <label>Search airlines or cities<input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Try Emirates" /></label>
           <div className="filter-block">
             <b>Stops</b>
@@ -651,7 +651,7 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
                   <div className="booking-card-side">
                     <span className="amount">{money(Number(booking.total_amount))}</span>
                     <span className={booking.status === 'confirmed' ? 'paid-chip' : 'warning-chip'}>
-                      {booking.status === 'confirmed' ? 'Paid' : 'Processing'}
+                      {booking.status === 'confirmed' ? 'Paid' : 'Waiting'}
                     </span>
                     <div className="card-icons">
                       <ConfirmPayment
