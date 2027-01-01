@@ -364,9 +364,9 @@ function SearchCard({ searchMode, setSearchMode, flightSource, setFlightSource, 
   return <form className="search-card" id="search" onSubmit={onSearch}>
     <div className="source-tabs">
       <button type="button" className={flightSource === 'live' ? 'active' : ''} onClick={() => setFlightSource('live')}><Radio size={15} /> Live flight</button>
-      <button type="button" className={flightSource === 'isft' ? 'active' : ''} onClick={() => setFlightSource('isft')}><Ticket size={15} /> ISFT</button>
-      <span className="source-hint">{flightSource === 'live' ? 'Live airline inventory' : 'Simulated flights loaded by our team'}</span>
+      <button type="button" className={`source-right ${flightSource === 'isft' ? 'active' : ''}`} onClick={() => setFlightSource('isft')}><Ticket size={15} /> ISFT</button>
     </div>
+    <p className="source-hint">{flightSource === 'live' ? 'Live airline inventory' : 'Flights loaded by our team'}</p>
     <div className="search-tabs"><button type="button" className={searchMode === 'round' ? 'active' : ''} onClick={() => setSearchMode('round')}>Round trip</button><button type="button" className={searchMode === 'oneway' ? 'active' : ''} onClick={() => setSearchMode('oneway')}>One way</button></div>
     <label className="passenger-select"><Users size={18} /><select value={passengers} onChange={(event) => setPassengers(Number(event.target.value))}><option value={1}>1 passenger</option><option value={2}>2 passengers</option><option value={3}>3 passengers</option><option value={4}>4 passengers</option></select><ChevronDown size={16} /></label>
     <div className="route-fields"><label><span>From</span><div><Plane size={20} /><input value={origin} onChange={(event) => setOrigin(event.target.value)} placeholder="City, country or airport" required /></div></label><button type="button" className="swap-button" onClick={() => { const oldOrigin = origin; setOrigin(destination); setDestination(oldOrigin); }}><ArrowUpDown size={18} /></button><label><span>To</span><div><MapPin size={20} /><input value={destination} onChange={(event) => setDestination(event.target.value)} placeholder="City, country or airport" required /></div></label></div>
