@@ -221,10 +221,29 @@ The console is unlocked for 30 minutes by `src/lib/adminSession.ts` (localStorag
 console is open) rather than for a single tab, so admins can browse the site and come back. Signing out
 clears the unlock.
 
-Booking cards in the Bookings tab carry three actions: confirm payment, a Download menu (e-ticket and
-boarding pass, PDF or image, plus email) and Modify, which opens the booking editor modal. Document
-actions in the Travellers table are grouped behind the same `ActionMenu`. `AdminSearch` is an icon that
-opens a field on tap, because the old always-visible input overflowed the panel heading on mobile.
+Booking cards in the Bookings tab stack three icon actions vertically on the right, under the amount:
+verify (a pulsing dot while the booking waits, a tick once confirmed), Download and Modify. Verify opens
+a panel with Verify, Reject and Cancel booking, the same in-card pattern the Download menu uses. Modify
+opens the booking editor modal, which also edits gender and the carrier (the carrier lives on the flight
+row, so that edit writes to `flights`). Document actions in the Travellers table are grouped behind the
+same `ActionMenu`. `AdminSearch` is an icon that opens a field on tap, because the old always-visible
+input overflowed the panel heading on mobile.
+
+## Mileage and payments
+
+`src/lib/mileage.ts` measures each route with great-circle distance from the airport table shared with
+the `opensky-live` function, and exposes `MILEAGE_PER_BOOKING` (500). A confirmed booking credits the
+traveller 500 mileage; checkout offers to cover the fare with mileage once the balance reaches the
+route distance. Credits live in `profiles.mileage_credits`; bookings record `payment_txid` and
+`mileage_used`. Those columns arrive with
+`supabase/migrations/20261231180000_add_mileage_credits_and_payment_reference.sql`, which also re-seeds
+flights whose seat count was under 18. Until it runs, reads fall back to zero and the booking insert
+retries without the new columns.
+
+Checkout payment groups are Crypto (Fastest), Payment Apps (Fast) and Bank & Cards (1 – 3 Days). Nothing
+is selected by default, only one group opens at a time, and the wallet QR appears only after a specific
+crypto method is picked. The cabin map is twenty rows of six with seats taken deterministically from the
+flight's `seats_left`, so a flight advertising 34 seats left shows 34 selectable seats.
 
 ## Deploying
 
