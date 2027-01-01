@@ -712,19 +712,13 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
                   <div className="booking-card-main">
                     <span className="route-line">
                       {booking.flights ? `${booking.flights.origin_city} → ${booking.flights.destination_city}` : 'Flight removed'}
-                      <small>REF {booking.booking_reference}</small>
                     </span>
+                    <span className="ref-line">REF {booking.booking_reference}</span>
+                    <span className="pax-name">{booking.passenger_name}</span>
+                    <span className="pax-email">{booking.passenger_email}</span>
                     <span className="meta-line">
-                      <span>{booking.passenger_name}</span>
-                      <span>{booking.passenger_email}</span>
-                      <span>{dateLabel(booking.travel_date)}</span>
+                      <span className="pax-date">{dateLabel(booking.travel_date)}</span>
                       {booking.payment_method && <span className="meta-method">{paymentLabel(booking.payment_method)}</span>}
-                      {booking.payment_txid && (
-                        <span className="meta-txid">
-                          {isGiftCardKind(booking.payment_method) ? 'Code' : 'TXID'} {booking.payment_txid}
-                        </span>
-                      )}
-                      {booking.payment_proof_path && <span className="meta-proof">Photo attached</span>}
                       {Number(booking.mileage_used) > 0 && <span className="meta-mileage">{formatMiles(Number(booking.mileage_used))} redeemed</span>}
                     </span>
                   </div>
@@ -790,6 +784,12 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
                   </div>
                   {cardMenu?.id === booking.id && cardMenu.kind === 'verify' && (
                     <div className="booking-docs booking-verify" onMouseDown={(event) => event.stopPropagation()}>
+                      {booking.payment_txid && (
+                        <p className="verify-code">
+                          <small>{isGiftCardKind(booking.payment_method) ? 'Gift card code' : 'Payment reference'}</small>
+                          <code>{booking.payment_txid}</code>
+                        </p>
+                      )}
                       {(booking.payment_proof_path ?? '').split(',').filter(Boolean).map((path, index) => (
                         <button
                           key={path}
