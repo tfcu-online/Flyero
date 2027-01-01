@@ -591,10 +591,11 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .send-ticket-btn { color: #238c73; border-color: #c3eadf; }
 
 /* ---------- Live flight / ISFT source switch ---------- */
-.source-tabs { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+.source-bar { display: block; margin-bottom: 14px; }
+.source-tabs { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .source-tabs button { display: inline-flex; align-items: center; gap: 7px; border: 1px solid #25334f; background: #0b1733; color: #aab6cd; font: inherit; font-size: 13px; font-weight: 700; padding: 9px 15px; border-radius: 999px; cursor: pointer; }
 .source-tabs button.active { background: linear-gradient(90deg, #ff3b3b, #ff7a3b); border-color: transparent; color: #fff; }
-.source-hint { margin: 0 0 16px; font-size: 12px; color: #8fa1c7; }
+.source-hint { margin: 8px 0 0; font-size: 12px; color: #8fa1c7; }
 .paid-badge.pending { color: #b45309; }
 .paid-badge.pending i { background: #f59e0b; box-shadow: 0 0 0 3px rgba(245, 158, 11, .18); }
 
@@ -634,4 +635,10 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
   .footer-bottom { flex-direction: column; align-items: flex-start; padding: 6px 20px 22px; gap: 12px; }
   .footer-contact { flex-direction: row; flex-wrap: wrap; gap: 10px 22px; }
   .footer-legal { padding: 16px 20px 40px; gap: 18px; }
+}
+
+/* Desktop: the Live flight / ISFT row spans the full width of the search card */
+@media (min-width: 1051px) {
+  .search-card { grid-template-areas: "source source source" "tabs tabs passenger" "route dates submit"; }
+  .source-bar { grid-area: source; margin-bottom: 0; }
 }
