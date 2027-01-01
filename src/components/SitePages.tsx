@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  ArrowRight, BadgeCheck, CheckCircle2, Clock3, Globe2, Headphones, Mail, MapPin, Phone, Plane,
-  Radio, ShieldCheck, Sparkles, Ticket, Wallet,
+  ArrowRight, CheckCircle2, Clock3, Globe2, Headphones, Mail, MapPin, Phone, Plane,
+  Radio, ShieldCheck, Sparkles, Ticket,
 } from 'lucide-react';
 import type { Flight } from '@/App';
 import { fetchLiveNearby } from '@/lib/liveFlights';
-import { listPaymentMethods, paymentSpeed, type PaymentMethod } from '@/lib/site';
 
 const money = (value: number) => `$${value.toLocaleString('en-US')}`;
 
@@ -146,8 +145,8 @@ export function AboutPage({ onSearch }: { onSearch: () => void }) {
           </div>
           <div className="page-note">
             <Ticket size={22} />
-            <h3>Pay the way that suits you</h3>
-            <p>Bank transfer, crypto or a money app. Choose your method at checkout and send the fare with your booking reference.</p>
+            <h3>Booked with a real desk</h3>
+            <p>Send your booking and our team confirms the fare, then issues your e-ticket. No call queue and no waiting on hold.</p>
             <button className="primary-button small-button" onClick={onSearch}>Find a flight</button>
           </div>
         </div>
@@ -157,12 +156,7 @@ export function AboutPage({ onSearch }: { onSearch: () => void }) {
 }
 
 export function ContactPage({ email, phone }: { email: string; phone: string }) {
-  const [methods, setMethods] = useState<PaymentMethod[]>([]);
   const [sent, setSent] = useState('');
-
-  useEffect(() => {
-    void listPaymentMethods().then((list) => setMethods(list.filter((item) => item.active)));
-  }, []);
 
   return (
     <main className="page">
@@ -217,19 +211,10 @@ export function ContactPage({ email, phone }: { email: string; phone: string }) 
           </form>
 
           <div className="page-note">
-            <Wallet size={22} />
-            <h3>Payment methods we accept</h3>
-            <ul className="plain-list payment-speed-list">
-              {methods.map((method) => (
-                <li key={method.id}>
-                  <BadgeCheck size={15} />
-                  <span>{method.label}</span>
-                  <span className={`speed-chip ${paymentSpeed(method).tone}`}>{paymentSpeed(method).label}</span>
-                </li>
-              ))}
-            </ul>
-            <p className="page-note-tip">Crypto is the fastest way to clear a fare. Chime and Venmo clear fast too. A bank transfer can take up to 3 days to confirm.</p>
-            <div className="page-note-foot"><MapPin size={15} /> Flyero Travel Ltd · London, United Kingdom</div>
+            <MapPin size={22} />
+            <h3>Flyero Travel Ltd</h3>
+            <p>London, United Kingdom. A real person reads every message and answers, usually within the hour.</p>
+            <div className="page-note-foot"><Clock3 size={15} /> Open every day, 24 hours</div>
           </div>
         </div>
       </section>

@@ -601,7 +601,7 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 
 /* ---------- Footer rebuilt to match the reference design ---------- */
 .footer { display: block; padding: 0; border-top: 0; background: #0b0a4d; font-size: 13px; color: #a9b4cc; }
-.footer::before { content: ''; display: block; height: 3px; background: linear-gradient(90deg, #ff3b3b 0%, #e0212f 55%, #a3121f 100%); }
+.footer::before { content: ''; display: block; height: 3px; background: linear-gradient(90deg, #ff3b3b 0%, #a13bff 45%, #3b6bff 100%); }
 .footer-top { display: grid; grid-template-columns: 1.05fr 1fr; gap: 64px; padding: 64px 8vw 40px; background: #0b0a4d; }
 .footer .brand-mark { width: 54px; height: 54px; border-radius: 16px; }
 .footer-brand-row { gap: 16px; }
