@@ -1,0 +1,196 @@
+import { supabase } from '@/lib/supabase';
+
+export type SiteSettings = {
+  id: number;
+  site_name: string;
+  support_email: string;
+  support_phone: string;
+  logo_url: string;
+  tagline: string;
+};
+
+export const DEFAULT_SITE: SiteSettings = {
+  id: 1,
+  site_name: 'Flyero',
+  support_email: 'support@flyero365.com',
+  support_phone: '+1 (800) 555-0142',
+  logo_url: '/flyero-mark.png',
+  tagline: 'Fly anywhere. Book in minutes.',
+};
+
+export async function fetchSiteSettings(): Promise<SiteSettings> {
+  const { data } = await supabase.from('site_settings').select('*').eq('id', 1).maybeSingle();
+  return { ...DEFAULT_SITE, ...(data ?? {}) } as SiteSettings;
+}
+
+export async function saveSiteSettings(patch: Partial<SiteSettings>): Promise<string | null> {
+  const { error } = await supabase
+    .from('site_settings')
+    .upsert({ id: 1, ...patch, updated_at: new Date().toISOString() }, { onConflict: 'id' });
+  return error?.message ?? null;
+}
+
+export type PaymentMethod = {
+  id: string;
+  label: string;
+  kind: string;
+  details: string;
+  instructions: string;
+  active: boolean;
+  sort_order: number;
+};
+
+export async function listPaymentMethods(): Promise<PaymentMethod[]> {
+  const { data } = await supabase.from('payment_methods').select('*').order('sort_order');
+  return (data as PaymentMethod[]) ?? [];
+}
+
+export async function savePaymentMethod(id: string, patch: Partial<PaymentMethod>): Promise<string | null> {
+  const { error } = await supabase.from('payment_methods').update(patch).eq('id', id);
+  return error?.message ?? null;
+}
+
+export type Traveller = {
+  id: string;
+  email: string | null;
+  full_name: string | null;
+  phone: string | null;
+  status: string;
+  verification_status: string;
+  created_at: string | null;
+};
+
+export async function listTravellers(): Promise<Traveller[]> {
+  const { data } = await supabase
+    .from('profiles')
+    .select('id, email, full_name, phone, status, verification_status, created_at')
+    .order('created_at', { ascending: false });
+  return (data as Traveller[]) ?? [];
+}
+
+export async function setTravellerStatus(id: string, status: string, reason?: string): Promise<string | null> {
+  const { error } = await supabase
+    .from('profiles')
+    .update({ status, suspended_reason: status === 'suspended' ? reason ?? null : null })
+    .eq('id', id);
+  return error?.message ?? null;
+}
+
+export async function setTravellerVerified(id: string, verified: boolean): Promise<string | null> {
+  const { error } = await supabase
+    .from('profiles')
+    .update({ verification_status: verified ? 'verified' : 'unverified' })
+    .eq('id', id);
+  return error?.message ?? null;
+}
+
+export async function removeTraveller(id: string): Promise<string | null> {
+  // Accounts are archived rather than erased so booking history and tickets stay intact.
+  return setTravellerStatus(id, 'deleted');
+}
+
+export type VerificationRequest = {
+  id: string;
+  user_id: string;
+  document_type: string;
+  document_ref: string | null;
+  document_path: string | null;
+  note: string | null;
+  status: string;
+  created_at: string;
+  profiles?: { email: string | null; full_name: string | null } | null;
+};
+
+export async function listVerificationRequests(): Promise<VerificationRequest[]> {
+  const { data } = await supabase
+    .from('verification_requests')
+    .select('*')
+    .order('created_at', { ascending: false });
+  return (data as VerificationRequest[]) ?? [];
+}
+
+export async function submitVerification(input: {
+  userId: string;
+  documentType: string;
+  documentRef: string;
+  note: string;
+  file?: File | null;
+}): Promise<string | null> {
+  let documentPath: string | null = null;
+  if (input.file) {
+    const path = `${input.userId}/${Date.now()}-${input.file.name.replace(/[^\w.-]/g, '_')}`;
+    const { error: uploadError } = await supabase.storage.from('verification').upload(path, input.file, { upsert: true });
+    if (!uploadError) documentPath = path;
+  }
+  const { error } = await supabase.from('verification_requests').insert({
+    user_id: input.userId,
+    document_type: input.documentType,
+    document_ref: input.documentRef,
+    note: input.note,
+    document_path: documentPath,
+  });
+  if (error) return error.message;
+  await supabase.from('profiles').update({ verification_status: 'pending' }).eq('id', input.userId);
+  return null;
+}
+
+export async function reviewVerification(request: VerificationRequest, approve: boolean): Promise<string | null> {
+  const { error } = await supabase
+    .from('verification_requests')
+    .update({ status: approve ? 'approved' : 'rejected', reviewed_at: new Date().toISOString() })
+    .eq('id', request.id);
+  if (error) return error.message;
+  return setTravellerVerified(request.user_id, approve);
+}
+
+export async function verificationFileUrl(path: string): Promise<string | null> {
+  const { data } = await supabase.storage.from('verification').createSignedUrl(path, 600);
+  return data?.signedUrl ?? null;
+}
+
+export type AppNotification = {
+  id: string;
+  title: string;
+  body: string;
+  audience: string;
+  created_at: string;
+};
+
+export async function listAllNotifications(): Promise<AppNotification[]> {
+  const { data } = await supabase.from('notifications').select('*').order('created_at', { ascending: false });
+  return (data as AppNotification[]) ?? [];
+}
+
+export async function sendNotification(input: {
+  title: string;
+  body: string;
+  audience: 'all' | 'selected';
+  userIds: string[];
+  createdBy?: string;
+}): Promise<string | null> {
+  const { data, error } = await supabase
+    .from('notifications')
+    .insert({ title: input.title, body: input.body, audience: input.audience, created_by: input.createdBy ?? null })
+    .select()
+    .maybeSingle();
+  if (error) return error.message;
+  if (input.audience === 'selected' && data) {
+    const rows = input.userIds.map((userId) => ({ notification_id: (data as AppNotification).id, user_id: userId }));
+    if (rows.length) {
+      const { error: targetError } = await supabase.from('notification_targets').insert(rows);
+      if (targetError) return targetError.message;
+    }
+  }
+  return null;
+}
+
+export async function deleteNotification(id: string): Promise<string | null> {
+  const { error } = await supabase.from('notifications').delete().eq('id', id);
+  return error?.message ?? null;
+}
+
+export async function listMyNotifications(_userId: string): Promise<AppNotification[]> {
+  // Row level security already limits this to broadcasts plus notifications aimed at the caller.
+  const { data } = await supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(20);
+  return (data as AppNotification[]) ?? [];
+}

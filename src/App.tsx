@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 're
 import {
   ArrowRight, ArrowUpDown, BadgeCheck, BarChart3, Briefcase, CalendarDays, Check, ChevronDown,
   CircleHelp, Clock3, Globe2, LayoutDashboard, LogIn, Mail, Menu, Phone, Plane, QrCode, Search,
-  ShieldCheck, Sparkles, Ticket, Users, X, MapPin, Plus, Pencil, Trash2, UserRound, FileText
+  ShieldCheck, Sparkles, Ticket, Users, X, MapPin, Plus, Pencil, Trash2, UserRound, FileText,
+  Settings, CreditCard, Bell
 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { BRAND_NAME } from '@/config';
@@ -10,10 +11,16 @@ import { searchLiveFlights, type LiveFlight } from '@/lib/liveFlights';
 import { AuthScreen, AlertsScreen, TripsScreen } from '@/components/AccountScreens';
 import { AdminGate } from '@/components/AdminGate';
 import { AdminSecurity, AdminTeam } from '@/components/AdminTeam';
+import { AdminSite } from '@/components/AdminSite';
+import { AdminTravellers } from '@/components/AdminTravellers';
+import { AdminPayments } from '@/components/AdminPayments';
+import { AdminNotifications } from '@/components/AdminNotifications';
+import { DEFAULT_SITE, fetchSiteSettings, type SiteSettings } from '@/lib/site';
 import { SupportLauncher } from '@/components/SupportLauncher';
-import { can, fetchAdminProfile, type AdminProfile } from '@/lib/admin';
+import { can, fetchAdminProfile, isSuper, type AdminProfile } from '@/lib/admin';
 import type { User } from '@supabase/supabase-js';
 import { EnhancedCheckout } from '@/components/CheckoutFlow';
+import { AboutPage, ContactPage, DealsPage } from '@/components/SitePages';
 import { AirlineLogo } from '@/components/AirlineLogo';
 import { openETicket, openBoardingPassDoc, openETicketPdf, openBoardingPassPdf, DocumentDownloads } from '@/components/TravelDocuments';
 import { ensureFlightForBooking } from '@/lib/flightFactory';
@@ -68,7 +75,7 @@ export type Booking = {
   flights?: { origin_city: string; destination_city: string; airline: string; departure_time?: string | null; arrival_time?: string | null; stopover_cities?: string | null; image_url?: string } | null;
 };
 
-type View = 'home' | 'results' | 'checkout' | 'admin' | 'checkin' | 'boarding' | 'auth' | 'trips' | 'alerts';
+type View = 'home' | 'results' | 'checkout' | 'admin' | 'checkin' | 'boarding' | 'auth' | 'trips' | 'alerts' | 'deals' | 'about' | 'contact';
 type SearchMode = 'round' | 'oneway';
 
 const money = (value: number) => '$' + value.toLocaleString('en-US');
@@ -99,6 +106,44 @@ function App() {
   const [adminStage, setAdminStage] = useState<'challenge' | 'enrol' | null>(null);
   const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
   const [pendingFlight, setPendingFlight] = useState<Flight | null>(null);
+  const [activeNav, setActiveNav] = useState('flights');
+  const [site, setSite] = useState<SiteSettings>(DEFAULT_SITE);
+
+  useEffect(() => {
+    void fetchSiteSettings().then(setSite);
+  }, []);
+
+  useEffect(() => {
+    document.title = `${site.site_name} — flights, e-tickets and check-in`;
+  }, [site.site_name]);
+
+  useEffect(() => {
+    if (view === 'home') setActiveNav('flights');
+    else if (view === 'checkin' || view === 'boarding') setActiveNav('checkin');
+    else if (view === 'admin') setActiveNav('manage');
+    else if (view === 'trips' || view === 'alerts') setActiveNav('account');
+    else if (view === 'deals') setActiveNav('deals');
+    else if (view === 'about') setActiveNav('about');
+    else if (view === 'contact') setActiveNav('contact');
+  }, [view]);
+
+  useEffect(() => {
+    if (!isMenuOpen) return;
+    const isPhone = window.matchMedia('(max-width: 760px)').matches;
+    const previous = document.body.style.overflow;
+    if (isPhone) document.body.style.overflow = 'hidden';
+    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape') setIsMenuOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      document.body.style.overflow = previous;
+    };
+  }, [isMenuOpen]);
+
+  const scrollToSection = (id: string) => {
+    setIsMenuOpen(false);
+    window.setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' }), 60);
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -178,6 +223,7 @@ function App() {
       travel_insurance: form.get('travel_insurance') === 'true',
       addons_total: Number(form.get('checked_bags') ?? 0) * 65 + (form.get('priority_boarding') === 'true' ? 29 : 0) + (form.get('travel_insurance') === 'true' ? 42 : 0),
       status: 'confirmed',
+      payment_method: String(form.get('payment_method') ?? ''),
     };
     const { data } = await supabase.from('bookings').insert(booking).select('*, flights(origin_code, destination_code, origin_city, destination_city, airline, departure_time, arrival_time, stopover_cities, image_url)').maybeSingle();
     if (data) {
@@ -220,30 +266,34 @@ function App() {
 
   return (
     <div className="app-shell">
-      <header className="topbar">
-        <button className="brand" onClick={() => setView('home')} aria-label="Flyero home">
-          <span className="brand-mark"><img src="/flyero-mark.png" alt="" /></span>
-          <span>{BRAND_NAME}<span className="brand-dot">.</span></span>
+      {view !== 'admin' && <header className="topbar">
+        <button className="brand" onClick={() => setView('home')} aria-label={`${site.site_name} home`}>
+          <span className="brand-mark"><img src={site.logo_url} alt="" /></span>
+          <span>{site.site_name}<span className="brand-dot">.</span></span>
         </button>
         <nav className={`main-nav ${isMenuOpen ? 'is-open' : ''}`}>
-          <button className={view === 'home' ? 'is-active' : ''} onClick={() => { setView('home'); setIsMenuOpen(false); }}>Flights</button>
-          <button onClick={() => { setIsMenuOpen(false); document.getElementById('deals')?.scrollIntoView({ behavior: 'smooth' }); }}>Deals</button>
-          <a href="/verify">Verify ticket</a>
-          <button className={view === 'checkin' || view === 'boarding' ? 'is-active' : ''} onClick={() => { setIsMenuOpen(false); openCheckIn(); }}>Check-in</button>
-          {currentUser && <button className={view === 'admin' ? 'is-active' : ''} onClick={() => { setIsMenuOpen(false); openAdmin(); }}>Manage</button>}
-          <button onClick={() => { setIsMenuOpen(false); document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'smooth' }); }}>About</button>
-          <a href="mailto:support@flyero365.com">Contact</a>
-          <button className={`drawer-signin ${view === 'trips' ? 'is-active' : ''}`} onClick={() => { setIsMenuOpen(false); openAccount(); }}><LogIn size={17} /> {currentUser ? 'My trips' : 'Sign in'}</button>
+          <button className={activeNav === 'flights' ? 'is-active' : ''} onClick={() => { setActiveNav('flights'); setView('home'); setIsMenuOpen(false); }}>Flights</button>
+          <button className={activeNav === 'deals' ? 'is-active' : ''} onClick={() => { setActiveNav('deals'); setIsMenuOpen(false); setView('deals'); window.scrollTo({ top: 0 }); }}>Deals</button>
+          <a href="/verify" className={activeNav === 'verify' ? 'is-active' : ''} onClick={() => setActiveNav('verify')}>Verify ticket</a>
+          <button className={activeNav === 'checkin' ? 'is-active' : ''} onClick={() => { setActiveNav('checkin'); setIsMenuOpen(false); openCheckIn(); }}>Check-in</button>
+          {currentUser && <button className={activeNav === 'manage' ? 'is-active' : ''} onClick={() => { setActiveNav('manage'); setIsMenuOpen(false); openAdmin(); }}>Manage</button>}
+          <button className={activeNav === 'about' ? 'is-active' : ''} onClick={() => { setActiveNav('about'); setIsMenuOpen(false); setView('about'); window.scrollTo({ top: 0 }); }}>About</button>
+          <button className={activeNav === 'contact' ? 'is-active' : ''} onClick={() => { setActiveNav('contact'); setIsMenuOpen(false); setView('contact'); window.scrollTo({ top: 0 }); }}>Contact</button>
+          <button className={`drawer-signin ${activeNav === 'account' ? 'is-active' : ''}`} onClick={() => { setActiveNav('account'); setIsMenuOpen(false); openAccount(); }}><LogIn size={17} /> {currentUser ? 'My trips' : 'Sign in'}</button>
         </nav>
         <div className="header-actions">
           <button className="text-button">USD <ChevronDown size={14} /></button>
           <button className="account-button" onClick={openAccount}><UserRound size={16} /> {currentUser ? 'My trips' : 'Sign in'}</button>
           <button className="menu-button" onClick={() => setIsMenuOpen((open) => !open)} aria-label="Open menu">{isMenuOpen ? <X /> : <Menu />}</button>
         </div>
-      </header>
+      </header>}
+      {isMenuOpen && <button className="menu-scrim" aria-label="Close menu" onClick={() => setIsMenuOpen(false)} />}
 
       {notice && <div className="notice"><Check size={18} /> {notice}<button onClick={() => setNotice('')}><X size={16} /></button></div>}
       {view === 'home' && <Home featured={featured} destinations={destinations} searchMode={searchMode} setSearchMode={setSearchMode} origin={origin} setOrigin={setOrigin} destination={destination} setDestination={setDestination} travelDate={travelDate} setTravelDate={setTravelDate} returnDate={returnDate} setReturnDate={setReturnDate} passengers={passengers} setPassengers={setPassengers} onSearch={searchFlights} onBook={startBooking} />}
+      {view === 'deals' && <DealsPage flights={flights} onBook={startBooking} onSearch={() => setView('home')} />}
+      {view === 'about' && <AboutPage onSearch={() => setView('home')} />}
+      {view === 'contact' && <ContactPage email={site.support_email} phone={site.support_phone} />}
       {view === 'results' && <Results flights={searchResults ?? (matchingFlights.length ? matchingFlights : flights)} origin={origin} destination={destination} query={query} setQuery={setQuery} onBack={() => setView('home')} onBook={startBooking} isLive={Boolean(searchResults)} isSearching={isSearching} travelDate={travelDate} />}
       {view === 'checkout' && selectedFlight && <EnhancedCheckout flight={selectedFlight} travelDate={travelDate} passengers={passengers} setTravelDate={setTravelDate} setPassengers={setPassengers} onSubmit={submitBooking} onBack={() => setView('results')} />}
       {view === 'auth' && <AuthScreen mode={authMode} onModeChange={setAuthMode} onBack={() => setView('home')} onSuccess={completeAuth} />}
@@ -253,8 +303,49 @@ function App() {
       {view === 'boarding' && checkedBooking && <BoardingPass booking={checkedBooking} onBack={() => setView('home')} onCheckInAgain={() => setView('checkin')} />}
       {view === 'trips' && currentUser && <TripsScreen user={currentUser} bookings={bookings} onBack={() => setView('home')} onCheckIn={openCheckIn} onSignOut={() => { sessionStorage.removeItem(unlockKey(currentUser.id)); void supabase.auth.signOut(); }} />}
       {view === 'alerts' && currentUser && <AlertsScreen user={currentUser} onBack={() => setView('home')} />}
-      <SupportLauncher />
-      <footer className="footer"><div className="footer-top"><div className="footer-brand-block"><div className="footer-brand-row"><span className="brand-mark"><img src="/flyero-mark.png" alt="" /></span><span className="footer-brand">{BRAND_NAME}<span className="brand-dot">.</span></span></div><p>Fly anywhere. Book in minutes. Search airlines flying to every corner of the world and get your e-ticket in one place.</p><div className="footer-trust"><ShieldCheck size={18} /> Every booking is reviewed and confirmed by our team.</div></div><div className="footer-columns"><div><h4>Explore</h4><button onClick={() => setView('results')}>Search flights</button><button onClick={() => document.getElementById('deals')?.scrollIntoView({ behavior: 'smooth' })}>Flight deals</button><button onClick={() => document.getElementById('how-it-works')?.scrollIntoView({ behavior: 'smooth' })}>About us</button></div><div><h4>Support</h4><a href="mailto:support@flyero365.com">Contact</a><button onClick={openCheckIn}>Help center</button></div></div></div><div className="footer-legal"><a href="/policies/privacy">Privacy</a><a href="/policies/terms">Terms</a><a href="/policies/refunds">Refunds</a><a href="/policies/cookies">Cookies</a><a href="/policies/baggage">Baggage</a><a href="/policies/accessibility">Accessibility</a></div><div className="footer-bottom"><span>© 2026 {BRAND_NAME}. All rights reserved.</span><div className="footer-contact"><a href="mailto:support@flyero365.com"><Mail size={15} /> support@flyero365.com</a><a href="tel:+18005550142"><Phone size={15} /> +1 (800) 555-0142</a></div></div></footer>
+      {view !== 'admin' && <SupportLauncher />}
+      {view !== 'admin' && (
+        <footer className="footer">
+          <div className="footer-top">
+            <div className="footer-brand-block">
+              <div className="footer-brand-row">
+                <span className="brand-mark"><img src={site.logo_url} alt="" /></span>
+                <span className="footer-brand">{site.site_name}<span className="brand-dot">.</span></span>
+              </div>
+              <p>Fly anywhere. Book in minutes. Search airlines flying to every corner of the world and get your e-ticket in one place.</p>
+              <div className="footer-trust"><ShieldCheck size={18} /> Every booking is reviewed and confirmed by our team.</div>
+            </div>
+            <div className="footer-columns">
+              <div>
+                <h4>Explore</h4>
+                <button onClick={() => setView('results')}>Search flights</button>
+                <button onClick={() => setView('deals')}>Flight deals</button>
+                <button onClick={() => setView('about')}>About us</button>
+              </div>
+              <div>
+                <h4>Support</h4>
+                <button onClick={() => setView('contact')}>Contact</button>
+                <button onClick={openCheckIn}>Help center</button>
+              </div>
+            </div>
+          </div>
+          <div className="footer-bottom">
+            <span>© 2026 {site.site_name}. All rights reserved.</span>
+            <div className="footer-contact">
+              <a href={`mailto:${site.support_email}`}><Mail size={15} /> {site.support_email}</a>
+              <a href={`tel:${site.support_phone.replace(/[^+\d]/g, '')}`}><Phone size={15} /> {site.support_phone}</a>
+            </div>
+          </div>
+          <div className="footer-legal">
+            <a href="/policies/privacy">Privacy</a>
+            <a href="/policies/terms">Terms</a>
+            <a href="/policies/refunds">Refunds</a>
+            <a href="/policies/cookies">Cookies</a>
+            <a href="/policies/baggage">Baggage</a>
+            <a href="/policies/accessibility">Accessibility</a>
+          </div>
+        </footer>
+      )}
     </div>
   );
 }
@@ -298,9 +389,50 @@ function Results({ flights, origin, destination, query, setQuery, onBack, onBook
 function FlightRow({ flight, onBook }: { flight: Flight; onBook: (flight: Flight) => void }) { return <article className="flight-row"><div className="flight-airline"><AirlineLogo className="large-logo" code={flight.airline_code} style={airlineStyle(flight.airline_code)} /><div><strong>{flight.airline}</strong><small>{flight.cabin}</small></div></div><div className="flight-times"><div><strong>{flight.departure_time}</strong><small>{flight.origin_code}</small></div><div className="flight-duration"><span>{flight.duration}</span><i /><small>{flight.stops}</small></div><div><strong>{flight.arrival_time}</strong><small>{flight.destination_code}</small></div></div><div className="row-price"><small>from</small><strong>{money(flight.price)}</strong><button onClick={() => onBook(flight)}>Select <ArrowRight size={15} /></button><small>{flight.seats_left} seats left</small></div></article>; }
 
 
-function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookingsChange }: { flights: Flight[]; bookings: Booking[]; profile: AdminProfile; onBack: () => void; onFlightsChange: (flights: Flight[]) => void; onBookingsChange: (bookings: Booking[]) => void }) { const [tab, setTab] = useState<'overview' | 'flights' | 'bookings' | 'team' | 'security'>('overview'); const [showForm, setShowForm] = useState(false); const [editing, setEditing] = useState<Flight | null>(null); const revenue = bookings.reduce((sum, booking) => sum + Number(booking.total_amount), 0); const saveFlight = async (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); const form = new FormData(event.currentTarget); const stopoverList = String(form.get('stopover_cities') ?? '').split(',').map((city) => city.trim()).filter(Boolean); const payload = { origin_code: String(form.get('origin_code')), origin_city: String(form.get('origin_city')), destination_code: String(form.get('destination_code')), destination_city: String(form.get('destination_city')), destination_country: String(form.get('destination_country')), airline: String(form.get('airline')), airline_code: String(form.get('airline_code')), departure_time: String(form.get('departure_time')), arrival_time: String(form.get('arrival_time')), duration: String(form.get('duration')), price: Number(form.get('price')), seats_left: Number(form.get('seats_left')), image_url: String(form.get('image_url')) || cityImages.london, featured: false, active: true, cabin: 'Economy',
+function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookingsChange }: { flights: Flight[]; bookings: Booking[]; profile: AdminProfile; onBack: () => void; onFlightsChange: (flights: Flight[]) => void; onBookingsChange: (bookings: Booking[]) => void }) { const [tab, setTab] = useState<'overview' | 'flights' | 'bookings' | 'team' | 'security' | 'site' | 'travellers' | 'payments' | 'notifications'>('overview');
+  const [adminMenu, setAdminMenu] = useState(false);
+
+  useEffect(() => {
+    if (!adminMenu) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = previous; };
+  }, [adminMenu]); const [showForm, setShowForm] = useState(false); const [editing, setEditing] = useState<Flight | null>(null); const revenue = bookings.reduce((sum, booking) => sum + Number(booking.total_amount), 0); const saveFlight = async (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); const form = new FormData(event.currentTarget); const stopoverList = String(form.get('stopover_cities') ?? '').split(',').map((city) => city.trim()).filter(Boolean); const payload = { origin_code: String(form.get('origin_code')), origin_city: String(form.get('origin_city')), destination_code: String(form.get('destination_code')), destination_city: String(form.get('destination_city')), destination_country: String(form.get('destination_country')), airline: String(form.get('airline')), airline_code: String(form.get('airline_code')), departure_time: String(form.get('departure_time')), arrival_time: String(form.get('arrival_time')), duration: String(form.get('duration')), price: Number(form.get('price')), seats_left: Number(form.get('seats_left')), image_url: String(form.get('image_url')) || cityImages.london, featured: false, active: true, cabin: 'Economy',
     stopover_cities: stopoverList.join(', ') || null,
-    stops: stopoverList.length ? stopoverList.length + ' stop' + (stopoverList.length > 1 ? 's' : '') : 'Non-stop' }; if (editing) { const { data } = await supabase.from('flights').update(payload).eq('id', editing.id).select().maybeSingle(); if (data) onFlightsChange(flights.map((flight) => flight.id === editing.id ? data as Flight : flight)); } else { const { data } = await supabase.from('flights').insert(payload).select().maybeSingle(); if (data) onFlightsChange([...flights, data as Flight]); } setEditing(null); setShowForm(false); }; const removeFlight = async (id: string) => { await supabase.from('flights').delete().eq('id', id); onFlightsChange(flights.filter((flight) => flight.id !== id)); }; const toggleApproval = async (flight: Flight) => { const { data } = await supabase.from('flights').update({ approved: !flight.approved }).eq('id', flight.id).select().maybeSingle(); if (data) onFlightsChange(flights.map((f) => f.id === flight.id ? data as Flight : f)); }; const updateBooking = async (id: string, status: string) => { await supabase.from('bookings').update({ status }).eq('id', id); onBookingsChange(bookings.map((booking) => booking.id === id ? { ...booking, status } : booking)); }; return <main className="admin-page"><div className="admin-header"><div><button className="back-link" onClick={onBack}>← Back to site</button><div className="eyebrow coral"><span /> Operations centre</div><h1>Good morning, {profile.full_name?.split(' ')[0] || 'Admin'}.</h1><p>Keep every route, fare, and traveller moving smoothly.</p></div><span className="prototype-badge"><ShieldCheck size={15} /> {profile.title} · {profile.email}</span></div><div className="admin-nav"><button className={tab === 'overview' ? 'active' : ''} onClick={() => setTab('overview')}><LayoutDashboard size={17} /> Overview</button>{can(profile, 'flights') && <button className={tab === 'flights' ? 'active' : ''} onClick={() => setTab('flights')}><Plane size={17} /> Flight inventory</button>}{can(profile, 'bookings') && <button className={tab === 'bookings' ? 'active' : ''} onClick={() => setTab('bookings')}><Ticket size={17} /> Bookings <span>{bookings.length}</span></button>}{can(profile, 'team') && <button className={tab === 'team' ? 'active' : ''} onClick={() => setTab('team')}><Users size={17} /> Team</button>}{can(profile, 'security') && <button className={tab === 'security' ? 'active' : ''} onClick={() => setTab('security')}><ShieldCheck size={17} /> Security</button>}</div>{tab === 'overview' && <><div className="metric-grid"><Metric icon={<BarChart3 />} label="Total revenue" value={money(revenue)} trend="+18.4%" /><Metric icon={<Ticket />} label="Confirmed bookings" value={String(bookings.length)} trend="+12.8%" /><Metric icon={<Plane />} label="Active flights" value={String(flights.filter((flight) => flight.active).length)} trend="+4 routes" /><Metric icon={<Users />} label="Travellers" value={String(bookings.reduce((sum, booking) => sum + booking.passengers, 0))} trend="This month" /></div><div className="admin-panels"><section className="panel"><div className="panel-heading"><div><span className="eyebrow coral"><span /> Latest activity</span><h2>Recent bookings</h2></div><button className="link-button" onClick={() => setTab('bookings')}>View all <ArrowRight size={16} /></button></div>{bookings.slice(0, 4).map((booking) => <BookingLine key={booking.id} booking={booking} />)}{bookings.length === 0 && <div className="empty-small">No bookings yet. Your next traveller will appear here.</div>}</section><section className="panel performance"><div className="panel-heading"><div><span className="eyebrow coral"><span /> Route pulse</span><h2>Top destinations</h2></div></div>{flights.slice(0, 5).map((flight, index) => <div className="route-bar" key={flight.id}><span>{flight.destination_city}</span><div><i style={{ width: `${84 - index * 12}%` }} /></div><b>{84 - index * 12}%</b></div>)}</section></div></>}{tab === 'flights' && <section className="panel full-panel"><div className="panel-heading"><div><span className="eyebrow coral"><span /> Inventory control</span><h2>Flight inventory</h2><p>Manage routes visible in the customer search. Toggle approval to publish or unpublish flights.</p></div><button className="primary-button small-button" onClick={() => { setEditing(null); setShowForm(true); }}><Plus size={17} /> Simulate flight</button></div><div className="table-wrap"><table><thead><tr><th>Route</th><th>Airline</th><th>Schedule</th><th>Fare</th><th>Seats</th><th>Approved</th><th /></tr></thead><tbody>{flights.map((flight) => <tr key={flight.id}><td><strong>{flight.origin_code} → {flight.destination_code}</strong><small>{flight.origin_city} to {flight.destination_city}</small></td><td>{flight.airline}</td><td>{flight.departure_time} · {flight.duration}<small>{flight.stopover_cities ? 'Via ' + flight.stopover_cities : 'Non-stop'}</small></td><td><strong>{money(flight.price)}</strong></td><td><span className={flight.seats_left < 5 ? 'warning-chip' : 'success-chip'}>{flight.seats_left} left</span></td><td><button className={`approval-toggle ${flight.approved ? 'approved' : 'pending'}`} onClick={() => void toggleApproval(flight)}>{flight.approved ? 'Approved' : 'Pending'}</button></td><td><div className="table-actions"><button onClick={() => { setEditing(flight); setShowForm(true); }}><Pencil size={15} /></button><button onClick={() => void removeFlight(flight.id)}><Trash2 size={15} /></button></div></td></tr>)}</tbody></table></div></section>}{tab === 'bookings' && <section className="panel full-panel"><div className="panel-heading"><div><span className="eyebrow coral"><span /> Traveller desk</span><h2>All bookings</h2><p>Review, update, and download e-tickets for approved flights.</p></div></div><div className="bookings-grid">{bookings.map((booking) => <div className="booking-card" key={booking.id}><span className="avatar">{booking.passenger_name.slice(0, 1).toUpperCase()}</span><div className="booking-card-main"><span className="route-line">{booking.flights ? `${booking.flights.origin_city} → ${booking.flights.destination_city}` : 'Flight removed'}<small>REF {booking.booking_reference}</small></span><span className="meta-line"><span>{booking.passenger_name}</span><span>{booking.passenger_email}</span><span>{dateLabel(booking.travel_date)}</span></span></div><div className="booking-card-side"><span className="amount">{money(Number(booking.total_amount))}</span><span className="paid-chip"><Check size={12} /> Paid</span><select className={`status-select ${booking.status}`} value={booking.status} onChange={(event) => void updateBooking(booking.id, event.target.value)}><option value="confirmed">Confirmed</option><option value="pending">Pending</option><option value="cancelled">Cancelled</option></select><span className="doc-row"><button className="download-ticket-btn" onClick={() => void openETicketPdf(booking)}><FileText size={14} /> E-ticket PDF</button><button className="download-ticket-btn" onClick={() => void openBoardingPassPdf(booking)}><FileText size={14} /> Boarding pass PDF</button><button className="download-ticket-btn" onClick={() => void openETicket(booking)}><Ticket size={14} /> E-ticket image</button><button className="download-ticket-btn" onClick={() => void openBoardingPassDoc(booking)}><Ticket size={14} /> Boarding pass image</button></span></div></div>)}</div></section>}{tab === 'bookings' && <ManifestManager bookings={bookings} onBookingsChange={onBookingsChange} />}{tab === 'team' && can(profile, 'team') && <AdminTeam me={profile} />}{tab === 'security' && <AdminSecurity me={profile} />}{showForm && <div className="modal-backdrop" onMouseDown={() => setShowForm(false)}><form className="modal" onSubmit={saveFlight} onMouseDown={(event) => event.stopPropagation()}><div className="modal-heading"><div><span className="eyebrow coral"><span /> {editing ? 'Edit route' : 'New route'}</span><h2>{editing ? 'Update flight' : 'Simulate a flight'}</h2></div><button type="button" onClick={() => setShowForm(false)}><X /></button></div><div className="form-grid"><label>Origin city<input name="origin_city" defaultValue={editing?.origin_city} required /></label><label>Origin code<input name="origin_code" defaultValue={editing?.origin_code} maxLength={3} required /></label><label>Destination city<input name="destination_city" defaultValue={editing?.destination_city} required /></label><label>Destination code<input name="destination_code" defaultValue={editing?.destination_code} maxLength={3} required /></label><label>Country<input name="destination_country" defaultValue={editing?.destination_country} required /></label><label>Airline<input name="airline" defaultValue={editing?.airline} required /></label><label>Airline code<input name="airline_code" defaultValue={editing?.airline_code} maxLength={3} required /></label><label>Price (USD)<input type="number" name="price" defaultValue={editing?.price} required /></label><label>Departure<input name="departure_time" defaultValue={editing?.departure_time} required /></label><label>Arrival<input name="arrival_time" defaultValue={editing?.arrival_time} required /></label><label>Duration<input name="duration" defaultValue={editing?.duration} required /></label><label>Seats<input type="number" name="seats_left" defaultValue={editing?.seats_left ?? 9} required /></label><label className="wide-field">Stopover cities (comma separated)<input name="stopover_cities" defaultValue={editing?.stopover_cities ?? ''} placeholder="e.g. Cairo, Nairobi - leave empty for non-stop" /></label><label className="wide-field">Destination image URL<input name="image_url" defaultValue={editing?.image_url} placeholder="Paste a landscape image URL" /></label></div><button className="primary-button" type="submit">{editing ? 'Save changes' : 'Create flight'}</button></form></div>}</main>; }
+    stops: stopoverList.length ? stopoverList.length + ' stop' + (stopoverList.length > 1 ? 's' : '') : 'Non-stop' }; if (editing) { const { data } = await supabase.from('flights').update(payload).eq('id', editing.id).select().maybeSingle(); if (data) onFlightsChange(flights.map((flight) => flight.id === editing.id ? data as Flight : flight)); } else { const { data } = await supabase.from('flights').insert(payload).select().maybeSingle(); if (data) onFlightsChange([...flights, data as Flight]); } setEditing(null); setShowForm(false); }; const removeFlight = async (id: string) => { await supabase.from('flights').delete().eq('id', id); onFlightsChange(flights.filter((flight) => flight.id !== id)); }; const toggleApproval = async (flight: Flight) => { const { data } = await supabase.from('flights').update({ approved: !flight.approved }).eq('id', flight.id).select().maybeSingle(); if (data) onFlightsChange(flights.map((f) => f.id === flight.id ? data as Flight : f)); }; const updateBooking = async (id: string, status: string) => { await supabase.from('bookings').update({ status }).eq('id', id); onBookingsChange(bookings.map((booking) => booking.id === id ? { ...booking, status } : booking)); }; return <main className="admin-shell">
+      <aside className={`admin-side ${adminMenu ? 'is-open' : ''}`}>
+        <div className="admin-side-brand">
+          <span className="brand-mark"><img src="/flyero-mark.png" alt="" /></span>
+          <span><strong>Flyero</strong><small>Admin console</small></span>
+          <button className="admin-side-close" onClick={() => setAdminMenu(false)} aria-label="Close menu"><X size={18} /></button>
+        </div>
+        <nav className="admin-side-nav">
+          <button className={tab === 'overview' ? 'active' : ''} onClick={() => { setTab('overview'); setAdminMenu(false); }}><LayoutDashboard size={17} /> Overview</button>
+          {can(profile, 'flights') && <button className={tab === 'flights' ? 'active' : ''} onClick={() => { setTab('flights'); setAdminMenu(false); }}><Plane size={17} /> Flight inventory</button>}
+          {can(profile, 'bookings') && <button className={tab === 'bookings' ? 'active' : ''} onClick={() => { setTab('bookings'); setAdminMenu(false); }}><Ticket size={17} /> Bookings <span>{bookings.length}</span></button>}
+          {can(profile, 'bookings') && <button className={tab === 'travellers' ? 'active' : ''} onClick={() => { setTab('travellers'); setAdminMenu(false); }}><UserRound size={17} /> Travellers</button>}
+          {can(profile, 'team') && <button className={tab === 'team' ? 'active' : ''} onClick={() => { setTab('team'); setAdminMenu(false); }}><Users size={17} /> Team</button>}
+          {isSuper(profile) && <button className={tab === 'site' ? 'active' : ''} onClick={() => { setTab('site'); setAdminMenu(false); }}><Settings size={17} /> Site</button>}
+          {isSuper(profile) && <button className={tab === 'payments' ? 'active' : ''} onClick={() => { setTab('payments'); setAdminMenu(false); }}><CreditCard size={17} /> Payments</button>}
+          {isSuper(profile) && <button className={tab === 'notifications' ? 'active' : ''} onClick={() => { setTab('notifications'); setAdminMenu(false); }}><Bell size={17} /> Notifications</button>}
+          {can(profile, 'security') && <button className={tab === 'security' ? 'active' : ''} onClick={() => { setTab('security'); setAdminMenu(false); }}><ShieldCheck size={17} /> Security</button>}
+        </nav>
+        <div className="admin-side-foot">
+          <span className="admin-who"><ShieldCheck size={16} /><span><strong>{profile.full_name || profile.email}</strong><small>{profile.title}</small></span></span>
+          <button className="admin-side-link" onClick={onBack}><ArrowRight size={15} /> View site</button>
+        </div>
+      </aside>
+      {adminMenu && <button className="admin-scrim" onClick={() => setAdminMenu(false)} aria-label="Close menu" />}
+      <div className="admin-main">
+        <header className="admin-topbar">
+          <button className="admin-burger" onClick={() => setAdminMenu((open) => !open)} aria-label="Admin menu">{adminMenu ? <X /> : <Menu />}</button>
+          <div className="admin-topbar-title"><small>Operations centre</small><strong>{({ overview: 'Overview', flights: 'Flight inventory', bookings: 'Bookings', travellers: 'Travellers', team: 'Team', site: 'Site settings', payments: 'Payments', notifications: 'Notifications', security: 'Security' } as Record<string, string>)[tab]}</strong></div>
+          <button className="admin-view-site" onClick={onBack}>View site</button>
+        </header>
+        <div className="admin-body">
+        {tab === 'overview' && <><div className="metric-grid"><Metric icon={<BarChart3 />} label="Total revenue" value={money(revenue)} trend="+18.4%" /><Metric icon={<Ticket />} label="Confirmed bookings" value={String(bookings.length)} trend="+12.8%" /><Metric icon={<Plane />} label="Active flights" value={String(flights.filter((flight) => flight.active).length)} trend="+4 routes" /><Metric icon={<Users />} label="Travellers" value={String(bookings.reduce((sum, booking) => sum + booking.passengers, 0))} trend="This month" /></div><div className="admin-panels"><section className="panel"><div className="panel-heading"><div><span className="eyebrow coral"><span /> Latest activity</span><h2>Recent bookings</h2></div><button className="link-button" onClick={() => setTab('bookings')}>View all <ArrowRight size={16} /></button></div>{bookings.slice(0, 4).map((booking) => <BookingLine key={booking.id} booking={booking} />)}{bookings.length === 0 && <div className="empty-small">No bookings yet. Your next traveller will appear here.</div>}</section><section className="panel performance"><div className="panel-heading"><div><span className="eyebrow coral"><span /> Route pulse</span><h2>Top destinations</h2></div></div>{flights.slice(0, 5).map((flight, index) => <div className="route-bar" key={flight.id}><span>{flight.destination_city}</span><div><i style={{ width: `${84 - index * 12}%` }} /></div><b>{84 - index * 12}%</b></div>)}</section></div></>}{tab === 'flights' && <section className="panel full-panel"><div className="panel-heading"><div><span className="eyebrow coral"><span /> Inventory control</span><h2>Flight inventory</h2><p>Manage routes visible in the customer search. Toggle approval to publish or unpublish flights.</p></div><button className="primary-button small-button" onClick={() => { setEditing(null); setShowForm(true); }}><Plus size={17} /> Simulate flight</button></div><div className="table-wrap"><table><thead><tr><th>Route</th><th>Airline</th><th>Schedule</th><th>Fare</th><th>Seats</th><th>Approved</th><th /></tr></thead><tbody>{flights.map((flight) => <tr key={flight.id}><td><strong>{flight.origin_code} → {flight.destination_code}</strong><small>{flight.origin_city} to {flight.destination_city}</small></td><td>{flight.airline}</td><td>{flight.departure_time} · {flight.duration}<small>{flight.stopover_cities ? 'Via ' + flight.stopover_cities : 'Non-stop'}</small></td><td><strong>{money(flight.price)}</strong></td><td><span className={flight.seats_left < 5 ? 'warning-chip' : 'success-chip'}>{flight.seats_left} left</span></td><td><button className={`approval-toggle ${flight.approved ? 'approved' : 'pending'}`} onClick={() => void toggleApproval(flight)}>{flight.approved ? 'Approved' : 'Pending'}</button></td><td><div className="table-actions"><button onClick={() => { setEditing(flight); setShowForm(true); }}><Pencil size={15} /></button><button onClick={() => void removeFlight(flight.id)}><Trash2 size={15} /></button></div></td></tr>)}</tbody></table></div></section>}{tab === 'bookings' && <section className="panel full-panel"><div className="panel-heading"><div><span className="eyebrow coral"><span /> Traveller desk</span><h2>All bookings</h2><p>Review, update, and download e-tickets for approved flights.</p></div></div><div className="bookings-grid">{bookings.map((booking) => <div className="booking-card" key={booking.id}><span className="avatar">{booking.passenger_name.slice(0, 1).toUpperCase()}</span><div className="booking-card-main"><span className="route-line">{booking.flights ? `${booking.flights.origin_city} → ${booking.flights.destination_city}` : 'Flight removed'}<small>REF {booking.booking_reference}</small></span><span className="meta-line"><span>{booking.passenger_name}</span><span>{booking.passenger_email}</span><span>{dateLabel(booking.travel_date)}</span></span></div><div className="booking-card-side"><span className="amount">{money(Number(booking.total_amount))}</span><span className="paid-chip"><Check size={12} /> Paid</span><select className={`status-select ${booking.status}`} value={booking.status} onChange={(event) => void updateBooking(booking.id, event.target.value)}><option value="confirmed">Confirmed</option><option value="pending">Pending</option><option value="cancelled">Cancelled</option></select><span className="doc-row"><button className="download-ticket-btn" onClick={() => void openETicketPdf(booking)}><FileText size={14} /> E-ticket PDF</button><button className="download-ticket-btn" onClick={() => void openBoardingPassPdf(booking)}><FileText size={14} /> Boarding pass PDF</button><button className="download-ticket-btn" onClick={() => void openETicket(booking)}><Ticket size={14} /> E-ticket image</button><button className="download-ticket-btn" onClick={() => void openBoardingPassDoc(booking)}><Ticket size={14} /> Boarding pass image</button></span></div></div>)}</div></section>}{tab === 'bookings' && <ManifestManager bookings={bookings} onBookingsChange={onBookingsChange} />}{tab === 'travellers' && <AdminTravellers />}{tab === 'site' && isSuper(profile) && <AdminSite />}{tab === 'payments' && isSuper(profile) && <AdminPayments />}{tab === 'notifications' && isSuper(profile) && <AdminNotifications adminId={profile.user_id} />}{tab === 'team' && can(profile, 'team') && <AdminTeam me={profile} />}{tab === 'security' && <AdminSecurity me={profile} />}{showForm && <div className="modal-backdrop" onMouseDown={() => setShowForm(false)}><form className="modal" onSubmit={saveFlight} onMouseDown={(event) => event.stopPropagation()}><div className="modal-heading"><div><span className="eyebrow coral"><span /> {editing ? 'Edit route' : 'New route'}</span><h2>{editing ? 'Update flight' : 'Simulate a flight'}</h2></div><button type="button" onClick={() => setShowForm(false)}><X /></button></div><div className="form-grid"><label>Origin city<input name="origin_city" defaultValue={editing?.origin_city} required /></label><label>Origin code<input name="origin_code" defaultValue={editing?.origin_code} maxLength={3} required /></label><label>Destination city<input name="destination_city" defaultValue={editing?.destination_city} required /></label><label>Destination code<input name="destination_code" defaultValue={editing?.destination_code} maxLength={3} required /></label><label>Country<input name="destination_country" defaultValue={editing?.destination_country} required /></label><label>Airline<input name="airline" defaultValue={editing?.airline} required /></label><label>Airline code<input name="airline_code" defaultValue={editing?.airline_code} maxLength={3} required /></label><label>Price (USD)<input type="number" name="price" defaultValue={editing?.price} required /></label><label>Departure<input name="departure_time" defaultValue={editing?.departure_time} required /></label><label>Arrival<input name="arrival_time" defaultValue={editing?.arrival_time} required /></label><label>Duration<input name="duration" defaultValue={editing?.duration} required /></label><label>Seats<input type="number" name="seats_left" defaultValue={editing?.seats_left ?? 9} required /></label><label className="wide-field">Stopover cities (comma separated)<input name="stopover_cities" defaultValue={editing?.stopover_cities ?? ''} placeholder="e.g. Cairo, Nairobi - leave empty for non-stop" /></label><label className="wide-field">Destination image URL<input name="image_url" defaultValue={editing?.image_url} placeholder="Paste a landscape image URL" /></label></div><button className="primary-button" type="submit">{editing ? 'Save changes' : 'Create flight'}</button></form></div>}</div>
+      </div>
+    </main>; }
 
 function CheckIn({ onBack, onComplete }: { onBack: () => void; onComplete: (booking: Booking) => void }) {
   const [error, setError] = useState('');

@@ -57,3 +57,39 @@ export async function searchLiveFlights(origin: string, destination: string, _de
     };
   });
 }
+
+export type LiveNearby = {
+  city: string;
+  count: number;
+  source: string;
+  sample: { callsign: string; aircraft: string; altitude: number; speed: number; distanceKm: number }[];
+};
+
+export async function fetchLiveNearby(code: string): Promise<LiveNearby | null> {
+  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+  const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  try {
+    const response = await fetch(`${supabaseUrl}/functions/v1/opensky-live`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${supabaseKey}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code }),
+    });
+    if (!response.ok) return null;
+    const payload = await response.json() as {
+      error?: string;
+      region?: string;
+      source?: string;
+      count?: number;
+      flights?: Array<{ callsign: string; aircraft: string; altitude: number; speed: number; distanceKm: number }>;
+    };
+    if (payload.error || !payload.flights?.length) return null;
+    return {
+      city: payload.region ?? code,
+      count: payload.count ?? payload.flights.length,
+      source: payload.source ?? '',
+      sample: payload.flights.slice(0, 6),
+    };
+  } catch {
+    return null;
+  }
+}

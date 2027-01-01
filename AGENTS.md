@@ -109,3 +109,45 @@ from Pexels at 1400px so they stay sharp on retina screens.
 `src/components/SupportLauncher.tsx` hides the tawk.to bubble and shows its own 44px round button.
 It starts hidden, appears when the pointer enters the bottom-right 140px zone or when the page
 scrolls, and fades out again after five seconds of no interaction.
+
+## Navigation and standalone pages
+
+Every top-level menu item is its own page, not an anchor on the homepage:
+
+| Menu | View | Component |
+| --- | --- | --- |
+| Flights | `home` | `Home` in `src/App.tsx` |
+| Deals | `deals` | `DealsPage` in `src/components/SitePages.tsx` |
+| Verify ticket | `/verify` | `src/components/VerifyPage.tsx` |
+| Check-in | `checkin` | `CheckIn` in `src/App.tsx` |
+| About | `about` | `AboutPage` in `src/components/SitePages.tsx` |
+| Contact | `contact` | `ContactPage` in `src/components/SitePages.tsx` |
+
+`DealsPage` reuses the homepage deal-card markup so cards look identical, adds an All/Economy/Business
+cabin filter, and shows a live "N aircraft airborne near X" pill when the live feed answers.
+
+## Live flights
+
+`supabase/functions/opensky-live` serves live aircraft for an airport code or city. It tries the
+keyless community ADS-B feeds in order (adsb.lol, adsb.fi, OpenSky) and caches each airport for two
+minutes, because adsb.lol throttles to roughly one request a second. If `AERODATABOX_KEY` is set as a
+Supabase function secret it is used first and returns scheduled departures with real times.
+Client helpers live in `src/lib/liveFlights.ts` (`searchLiveFlights`, `fetchLiveNearby`); both return
+empty results rather than throwing, so the UI degrades to database inventory.
+
+## Admin console
+
+The admin console is a separate shell from the traveller site: `src/App.tsx` hides the public header,
+footer and support launcher while `view === 'admin'`. `Admin` renders a dark sidebar (`admin-side`)
+with the section list, a sticky top bar (`admin-topbar`) with the current section and a "View site"
+button, and on phones the sidebar becomes a drawer opened by the hamburger in that top bar.
+
+Exactly one super admin is allowed. A partial unique index (`admin_users_single_super`) plus the
+`protect_super_admin` trigger stop the super row from being demoted, suspended or deleted. Sub admins
+can be created, retitled, paused and removed from Team; they cannot touch the super row.
+
+## Footer order
+
+Brand block (logo, name, description, trust line) → Explore and Support columns → divider → copyright
+→ support email and phone → legal policy links. On phones the two columns stack and the contact row
+stays side by side.
