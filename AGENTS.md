@@ -170,6 +170,15 @@ mobile money are **Fast**, and bank transfer is **Up to 3 days**. The chips are 
 
 ## Support chat
 
-`SupportLauncher` is the only chat entry point. It hides the tawk.to bubble, and `watchSupportChat()`
-in `src/lib/tawk.ts` hides our own button while the chat window is open, then hides the tawk bubble
-again when the window is minimised so two icons never appear together.
+`SupportLauncher` is the only chat entry point and is mounted on every page: `App`, `PolicyPage` and
+`VerifyPage`. It hides the tawk.to bubble, and `watchSupportChat()` in `src/lib/tawk.ts` hides our own
+button while the chat window is open, then hides the tawk bubble again when the window is minimised so
+two icons never appear together.
+
+The chat must never open by itself. `loadTawkChat()` registers an `onLoad` handler and a 600 ms
+watchdog in `src/lib/tawk.ts` that calls `hideWidget()` and `minimize()` whenever the widget is open
+without a tap, which defeats tawk's auto-open, greeting and attention prompts. Only `openSupportChat()`
+sets the `requested` flag that lets the window stay open, and `onChatMinimized` clears it again.
+
+Policy pages are rendered outside `App` (`src/main.tsx` switches on the path), so anything global such
+as the footer rule, the scroll arrow or the chat launcher has to be mounted in `PolicyPage` too.
