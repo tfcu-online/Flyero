@@ -25,7 +25,6 @@ import { EnhancedCheckout } from '@/components/CheckoutFlow';
 import { AboutPage, ContactPage, DealsPage, HelpPage } from '@/components/SitePages';
 import { adminSessionActive, clearAdminSession, markAdminSession, touchAdminSession } from '@/lib/adminSession';
 import { AirlineLogo } from '@/components/AirlineLogo';
-import { ActionMenu } from '@/components/ActionMenu';
 import { openETicket, openBoardingPassDoc, openETicketPdf, openBoardingPassPdf, DocumentDownloads } from '@/components/TravelDocuments';
 import { ensureFlightForBooking } from '@/lib/flightFactory';
 import { airlineColors, cityImages, defaultDestination, defaultOrigin, fallbackFlights, isBlockedRoute } from '@/lib/routes';
@@ -217,7 +216,7 @@ function App() {
   const startBooking = (flight: Flight) => {
     setSelectedFlight(flight);
     setPendingFlight(flight);
-    currentUser ? setView('checkout') : openAuth();
+    setView('checkout');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -323,7 +322,8 @@ function App() {
       {view === 'contact' && <ContactPage email={site.support_email} phone={site.support_phone} />}
       {view === 'help' && <HelpPage email={site.support_email} phone={site.support_phone} onCheckIn={openCheckIn} onContact={() => go('contact')} />}
       {view === 'results' && <Results source={flightSource} flights={searchResults ?? (matchingFlights.length ? matchingFlights : flights)} origin={origin} destination={destination} query={query} setQuery={setQuery} onBack={() => setView('home')} onBook={startBooking} isLive={Boolean(searchResults)} isSearching={isSearching} travelDate={travelDate} />}
-      {view === 'checkout' && selectedFlight && <EnhancedCheckout flight={selectedFlight} travelDate={travelDate} passengers={passengers} setTravelDate={setTravelDate} setPassengers={setPassengers} onSubmit={submitBooking} onBack={() => setView('results')} />}
+      {view === 'checkout' && selectedFlight && !currentUser && <BookingGate flight={selectedFlight} onSignIn={openAuth} onBack={() => setView('results')} />}
+      {view === 'checkout' && selectedFlight && currentUser && <EnhancedCheckout flight={selectedFlight} travelDate={travelDate} passengers={passengers} setTravelDate={setTravelDate} setPassengers={setPassengers} onSubmit={submitBooking} onBack={() => setView('results')} />}
       {view === 'auth' && <AuthScreen mode={authMode} onModeChange={setAuthMode} onBack={() => { setPendingFlight(null); setView('home'); }} onSuccess={completeAuth} site={site} reason={pendingFlight ? 'Sign in or create a free account to continue. Every booking is kept in your trips, so we ask for an account before checkout.' : ''} />}
       {view === 'admin' && adminProfile && !adminStage && <Admin flights={flights} bookings={bookings} profile={adminProfile} onBack={() => setView('home')} onFlightsChange={setFlights} onBookingsChange={setBookings} />}
       {view === 'admin' && adminProfile && adminStage && <AdminGate profile={adminProfile} mode={adminStage} onUnlocked={() => { markAdminSession(adminProfile.user_id); setAdminStage(null); }} onExit={() => setView('home')} />}
@@ -425,22 +425,33 @@ const durationMinutes = (value: string) => {
   return (hours ? Number(hours[1]) * 60 : 0) + (mins ? Number(mins[1]) : 0);
 };
 
-function PickCard({ flight, tag, note, onBook }: { flight: Flight; tag: string; note: string; onBook: (flight: Flight) => void }) {
+function BookingGate({ flight, onSignIn, onBack }: { flight: Flight; onSignIn: () => void; onBack: () => void }) {
   return (
-    <article className={`pick-card ${tag.toLowerCase()}`}>
-      <div className="pick-head">
-        <span className="pick-tag">{tag}</span>
-        <AirlineLogo code={flight.airline_code} className="pick-logo" />
+    <main className="checkout-page">
+      <button className="back-link" onClick={onBack}>← Back to results</button>
+      <div className="booking-gate">
+        <span className="booking-gate-icon"><Ticket size={26} /></span>
+        <h1>Sign in to book this flight</h1>
+        <p>Create a free account or sign in so you can track your booking and download your e-ticket.</p>
+        <div className="booking-gate-flight">
+          <span>{flight.origin_code} → {flight.destination_code}</span>
+          <small>{flight.airline} · {flight.duration} · {flight.stops}</small>
+          <strong>{money(flight.price)}</strong>
+        </div>
+        <button className="primary-button" onClick={onSignIn}><LogIn size={17} /> Sign in to continue</button>
       </div>
-      <strong className="pick-price">{money(flight.price)}</strong>
-      <span className="pick-airline">{flight.airline}</span>
-      <div className="pick-meta">
-        <span>{flight.duration}</span>
-        <span>{flight.stops}</span>
-        <span>{flight.seats_left} seats left</span>
-      </div>
-      <button onClick={() => onBook(flight)}>{note} <ArrowRight size={15} /></button>
-    </article>
+    </main>
+  );
+}
+
+function PickCard({ flight, tag, onBook }: { flight: Flight; tag: 'Cheapest' | 'Fastest'; onBook: (flight: Flight) => void }) {
+  const fastest = tag === 'Fastest';
+  return (
+    <button type="button" className={`pick-card ${tag.toLowerCase()}`} onClick={() => onBook(flight)}>
+      <span className="pick-tag">{tag}</span>
+      <strong className="pick-figure">{fastest ? flight.duration : money(flight.price)}</strong>
+      <span className="pick-sub">{flight.airline} · {fastest ? money(flight.price) : flight.duration}</span>
+    </button>
   );
 }
 
@@ -488,8 +499,8 @@ function Results({ flights, origin, destination, query, setQuery, onBack, onBook
             <>
               {cheapest && fastest && (
                 <div className="flight-picks">
-                  <PickCard flight={cheapest} tag="Cheapest" note="Take this fare" onBook={onBook} />
-                  <PickCard flight={fastest} tag="Fastest" note="Shortest flight" onBook={onBook} />
+                  <PickCard flight={cheapest} tag="Cheapest" onBook={onBook} />
+                  <PickCard flight={fastest} tag="Fastest" onBook={onBook} />
                 </div>
               )}
               <div className="flight-list">
@@ -541,7 +552,11 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = previous; };
-  }, [adminMenu]); const [showForm, setShowForm] = useState(false); const [editing, setEditing] = useState<Flight | null>(null); const [editingBooking, setEditingBooking] = useState<Booking | null>(null); const [cardNote, setCardNote] = useState(''); const revenue = bookings.reduce((sum, booking) => sum + Number(booking.total_amount), 0); const saveFlight = async (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); const form = new FormData(event.currentTarget); const stopoverList = String(form.get('stopover_cities') ?? '').split(',').map((city) => city.trim()).filter(Boolean); const payload = { origin_code: String(form.get('origin_code')), origin_city: String(form.get('origin_city')), destination_code: String(form.get('destination_code')), destination_city: String(form.get('destination_city')), destination_country: String(form.get('destination_country')), airline: String(form.get('airline')), airline_code: String(form.get('airline_code')), departure_time: String(form.get('departure_time')), arrival_time: String(form.get('arrival_time')), duration: String(form.get('duration')), price: Number(form.get('price')), seats_left: Number(form.get('seats_left')), image_url: String(form.get('image_url')) || cityImages.london, featured: false, active: true, cabin: 'Economy',
+  }, [adminMenu]); const [docMenu, setDocMenu] = useState<string | null>(null);
+  useEffect(() => { if (!docMenu) return; const close = () => setDocMenu(null);
+    document.addEventListener('mousedown', close);
+    return () => document.removeEventListener('mousedown', close); }, [docMenu]);
+  const [showForm, setShowForm] = useState(false); const [editing, setEditing] = useState<Flight | null>(null); const [editingBooking, setEditingBooking] = useState<Booking | null>(null); const [cardNote, setCardNote] = useState(''); const revenue = bookings.reduce((sum, booking) => sum + Number(booking.total_amount), 0); const saveFlight = async (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); const form = new FormData(event.currentTarget); const stopoverList = String(form.get('stopover_cities') ?? '').split(',').map((city) => city.trim()).filter(Boolean); const payload = { origin_code: String(form.get('origin_code')), origin_city: String(form.get('origin_city')), destination_code: String(form.get('destination_code')), destination_city: String(form.get('destination_city')), destination_country: String(form.get('destination_country')), airline: String(form.get('airline')), airline_code: String(form.get('airline_code')), departure_time: String(form.get('departure_time')), arrival_time: String(form.get('arrival_time')), duration: String(form.get('duration')), price: Number(form.get('price')), seats_left: Number(form.get('seats_left')), image_url: String(form.get('image_url')) || cityImages.london, featured: false, active: true, cabin: 'Economy',
     stopover_cities: stopoverList.join(', ') || null,
     stops: stopoverList.length ? stopoverList.length + ' stop' + (stopoverList.length > 1 ? 's' : '') : 'Non-stop' }; if (editing) { const { data } = await supabase.from('flights').update(payload).eq('id', editing.id).select().maybeSingle(); if (data) onFlightsChange(flights.map((flight) => flight.id === editing.id ? data as Flight : flight)); } else { const { data } = await supabase.from('flights').insert(payload).select().maybeSingle(); if (data) onFlightsChange([...flights, data as Flight]); } setEditing(null); setShowForm(false); }; const saveBooking = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -643,25 +658,29 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
                         confirmed={booking.status === 'confirmed'}
                         onConfirm={() => void updateBooking(booking.id, 'confirmed')}
                       />
-                      <ActionMenu
-                        iconOnly
-                        align="end"
-                        label="Download"
+                      <button
+                        className={`card-icon ${docMenu === booking.id ? 'is-open' : ''}`}
                         title="Download documents"
-                        icon={<Download size={16} />}
-                        items={[
-                          { label: 'E-ticket PDF', icon: <FileText size={14} />, onSelect: () => void openETicketPdf(booking) },
-                          { label: 'E-ticket image', icon: <ImageIcon size={14} />, onSelect: () => void openETicket(booking) },
-                          { label: 'Boarding pass PDF', icon: <FileText size={14} />, onSelect: () => void openBoardingPassPdf(booking) },
-                          { label: 'Boarding pass image', icon: <ImageIcon size={14} />, onSelect: () => void openBoardingPassDoc(booking) },
-                          { label: 'Email to traveller', icon: <Send size={14} />, onSelect: () => void sendBookingEmail({ email: booking.passenger_email, name: booking.passenger_name, reference: booking.booking_reference, origin: booking.flights?.origin_city, destination: booking.flights?.destination_city, travelDate: booking.travel_date, seat: booking.seat_number ?? undefined, total: money(Number(booking.total_amount)) }).then((error) => { setCardNote(error ?? `Ticket ${booking.booking_reference} emailed to ${booking.passenger_email}.`); window.setTimeout(() => setCardNote(''), 5000); }) },
-                        ]}
-                      />
+                        aria-label="Download documents"
+                        aria-expanded={docMenu === booking.id}
+                        onClick={(event) => { event.stopPropagation(); setDocMenu(docMenu === booking.id ? null : booking.id); }}
+                      >
+                        <Download size={16} />
+                      </button>
                       <button className="card-icon" onClick={() => setEditingBooking(booking)} title="Modify this booking" aria-label="Modify this booking">
                         <Pencil size={16} />
                       </button>
                     </div>
                   </div>
+                  {docMenu === booking.id && (
+                    <div className="booking-docs" onMouseDown={(event) => event.stopPropagation()}>
+                      <button onClick={() => { setDocMenu(null); void openETicketPdf(booking); }}><FileText size={15} /> E-ticket PDF</button>
+                      <button onClick={() => { setDocMenu(null); void openETicket(booking); }}><ImageIcon size={15} /> E-ticket image</button>
+                      <button onClick={() => { setDocMenu(null); void openBoardingPassPdf(booking); }}><FileText size={15} /> Boarding pass PDF</button>
+                      <button onClick={() => { setDocMenu(null); void openBoardingPassDoc(booking); }}><ImageIcon size={15} /> Boarding pass image</button>
+                      <button onClick={() => { setDocMenu(null); void sendBookingEmail({ email: booking.passenger_email, name: booking.passenger_name, reference: booking.booking_reference, origin: booking.flights?.origin_city, destination: booking.flights?.destination_city, travelDate: booking.travel_date, seat: booking.seat_number ?? undefined, total: money(Number(booking.total_amount)) }).then((error) => { setCardNote(error ?? `Ticket ${booking.booking_reference} emailed to ${booking.passenger_email}.`); window.setTimeout(() => setCardNote(''), 5000); }); }}><Send size={15} /> Email to traveller</button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
