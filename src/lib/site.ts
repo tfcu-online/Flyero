@@ -290,7 +290,7 @@ export async function deleteNotification(id: string): Promise<string | null> {
   return error?.message ?? null;
 }
 
-export async function listMyNotifications(_userId: string): Promise<AppNotification[]> {
+export async function listMyNotifications(): Promise<AppNotification[]> {
   // Row level security already limits this to broadcasts plus notifications aimed at the caller.
   const { data } = await supabase.from('notifications').select('*').order('created_at', { ascending: false }).limit(20);
   return (data as AppNotification[]) ?? [];

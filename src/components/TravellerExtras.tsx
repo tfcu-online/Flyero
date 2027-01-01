@@ -83,7 +83,7 @@ export function NotificationInbox({ userId }: { userId: string }) {
   const [items, setItems] = useState<AppNotification[]>([]);
 
   useEffect(() => {
-    void listMyNotifications(userId).then(setItems);
+    void listMyNotifications().then(setItems);
   }, [userId]);
 
   if (items.length === 0) return null;
