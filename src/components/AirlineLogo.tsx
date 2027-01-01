@@ -1,35 +1,32 @@
 import { useEffect, useState } from 'react';
 
-type AirlineLogoProps = { code: string; className?: string; style?: React.CSSProperties; wide?: boolean };
+type AirlineLogoProps = { code: string; className?: string; style?: React.CSSProperties };
 
-const sources = (code: string, wide: boolean) => [
-  `https://pics.avs.io/${wide ? '240/90' : '400/400'}/${code}.png`,
-  `https://images.kiwi.com/airlines/${wide ? '128' : '64'}/${code}.png`,
-];
+// Only this CDN is used: the kiwi.com fallback answers 200 with a generic grey plane for codes it
+// does not know, which hides missing logos instead of letting the monogram show.
+const logoUrl = (code: string) => `https://pics.avs.io/240/90/${code}.png`;
 
-export function AirlineLogo({ code, className, style, wide }: AirlineLogoProps) {
+export function AirlineLogo({ code, className, style }: AirlineLogoProps) {
   const normalized = code.trim().toUpperCase();
-  const [attempt, setAttempt] = useState(0);
+  const [failed, setFailed] = useState(false);
 
-  useEffect(() => setAttempt(0), [normalized]);
+  useEffect(() => setFailed(false), [normalized]);
 
-  if (normalized.length < 2) {
-    return <span className={className} style={style}>{normalized}</span>;
-  }
-
-  const list = sources(normalized, Boolean(wide));
-  if (attempt >= list.length) {
-    return <span className={className} style={style}>{normalized}</span>;
+  if (normalized.length < 2 || failed) {
+    return (
+      <span className={`${className ?? ''} airline-logo-mono`} style={style}>
+        {normalized.slice(0, 2) || '·'}
+      </span>
+    );
   }
 
   return (
     <span className={`${className ?? ''} airline-logo-image`} style={{ ...style, background: '#fff' }}>
       <img
-        key={list[attempt]}
-        src={list[attempt]}
+        src={logoUrl(normalized)}
         alt={`${normalized} airline logo`}
         loading="lazy"
-        onError={() => setAttempt((value) => value + 1)}
+        onError={() => setFailed(true)}
         style={{ width: '100%', height: '100%', objectFit: 'contain', padding: '6%' }}
       />
     </span>

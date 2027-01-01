@@ -80,7 +80,7 @@ stacks it and turns the nav into a right-hand drawer.
 ## Visual language
 
 The owner's approved reference is a bold, high-contrast take on the homepage: heavy display
-weight on headings, generous body copy, one accent red (`#ff3b3b`) and deep navy surfaces. Hero
+weight on headings, generous body copy, one accent red (`#e01f2f`, deepened from the Bolt export's `#ff3b3b`) and deep navy surfaces. Hero
 heading is weight 800 and clamps to 88px on desktop; on phones it is fixed at 48px so
 "Where are you / flying next?" keeps its two-line wrap at 390px wide. Deal photos are requested
 from Pexels at 1400px so they stay sharp on retina screens.
@@ -140,6 +140,17 @@ Supabase function secret it is used first and returns scheduled departures with 
 Client helpers live in `src/lib/liveFlights.ts` (`searchLiveFlights`, `fetchLiveNearby`); both return
 empty results rather than throwing, so the UI degrades to database inventory.
 
+`searchLiveFlights` keeps an ICAO-to-IATA table: callsigns carry the ICAO code (`BAW`) but
+`AirlineLogo` asks the logo CDN for the IATA code (`BA`), so map before building a row. Unknown
+callsigns fall back to a known carrier instead of inventing `<code> Airways`, which had no logo.
+
+## Airline logos
+
+`src/components/AirlineLogo.tsx` is the only way an airline is drawn. It requests
+`https://pics.avs.io/240/90/<IATA>.png` (the wide asset keeps wordmarks legible inside the small
+tiles) and falls back to a navy monogram with the first two letters when the CDN has no logo. The
+kiwi.com fallback was dropped: it answers 200 with a generic grey plane, which hides missing logos.
+
 ## Admin console
 
 The admin console is a separate shell from the traveller site: `src/App.tsx` hides the public header,
@@ -166,8 +177,10 @@ the result list `ISFT · N simulated flights` when the simulated terminal is act
 
 ## Payments and booking status
 
-New bookings are inserted with `status: 'pending'`. Checkout says "Payment under review" and the
-traveller is told the e-ticket is issued after an admin approves the payment. Approving a booking in
+New bookings are inserted with `status: 'pending'`. Nothing has been paid at that point, so every
+surface labels it **Waiting** (`statusLabel` in `AccountScreens.tsx`, the admin chip in `App.tsx`, the
+checkout summary badge); it becomes **processing** once the flight is booked and **confirmed** when an
+admin approves the payment. The e-ticket is issued after that approval. Approving a booking in
 the admin Bookings tab sets it to `confirmed` and emails the traveller. Payment speed labels come from
 `payment_methods.speed` / `speed_rank`: crypto (BTC, USDT, ETH) is **Fastest**, Chime, Venmo, card and
 mobile money are **Fast**, and bank transfer is **Up to 3 days**. The chips are rendered by

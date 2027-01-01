@@ -5,8 +5,9 @@ import { supabase } from '@/lib/supabase';
 import { hasSupportChat, openSupportChat } from '@/lib/tawk';
 import { DEFAULT_SITE, type SiteSettings } from '@/lib/site';
 import { NotificationInbox, VerificationCard } from '@/components/TravellerExtras';
+import { AirlineLogo } from '@/components/AirlineLogo';
 
-type AccountBooking = { id: string; booking_reference: string; passenger_name: string; passenger_email: string; travel_date: string; total_amount: number; status: string; checkin_status?: string; seat_number?: string | null; flights?: { origin_city: string; destination_city: string; airline: string } | null };
+type AccountBooking = { id: string; booking_reference: string; passenger_name: string; passenger_email: string; travel_date: string; total_amount: number; status: string; checkin_status?: string; seat_number?: string | null; flights?: { origin_city: string; destination_city: string; airline: string; airline_code?: string | null } | null };
 
 type AuthMode = 'signin' | 'signup';
 
@@ -175,7 +176,10 @@ export function TripsScreen({ user, bookings, onBack, onCheckIn, onSignOut }: { 
               <div className="trip-meta">
                 <span><Clock3 size={15} /> {booking.travel_date}</span>
                 <span><strong>{booking.booking_reference}</strong></span>
-                <span>{booking.flights?.airline ?? 'Airline'}</span>
+                <span className="trip-airline">
+                  {booking.flights?.airline_code ? <AirlineLogo className="mini-logo" code={booking.flights.airline_code} /> : null}
+                  {booking.flights?.airline ?? 'Airline'}
+                </span>
               </div>
               <div className="trip-status">
                 <span className={`status-dot ${booking.status}`}>

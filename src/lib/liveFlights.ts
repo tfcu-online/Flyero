@@ -19,11 +19,18 @@ type OpenSkyState = [
 
 type OpenSkyResponse = { time: number; states: OpenSkyState[] | null };
 
-const airlineNames: Record<string, string> = {
-  'BAW': 'British Airways', 'AFR': 'Air France', 'UAE': 'Emirates', 'JAL': 'Japan Airlines',
-  'THY': 'Turkish Airlines', 'ETH': 'Ethiopian Airlines', 'APK': 'Air Peace', 'DLH': 'Lufthansa',
-  'KLM': 'KLM Royal Dutch Airlines', 'QTR': 'Qatar Airways', 'SIA': 'Singapore Airlines',
-  'DAL': 'Delta Air Lines', 'VIR': 'Virgin Atlantic', 'SAA': 'South African Airways',
+// Callsigns carry the ICAO code; the logo CDN is keyed by IATA, so both are kept here.
+const airlines: Record<string, { name: string; iata: string }> = {
+  'BAW': { name: 'British Airways', iata: 'BA' }, 'AFR': { name: 'Air France', iata: 'AF' },
+  'UAE': { name: 'Emirates', iata: 'EK' }, 'JAL': { name: 'Japan Airlines', iata: 'JL' },
+  'THY': { name: 'Turkish Airlines', iata: 'TK' }, 'ETH': { name: 'Ethiopian Airlines', iata: 'ET' },
+  'APK': { name: 'Air Peace', iata: 'P4' }, 'DLH': { name: 'Lufthansa', iata: 'LH' },
+  'KLM': { name: 'KLM Royal Dutch Airlines', iata: 'KL' }, 'QTR': { name: 'Qatar Airways', iata: 'QR' },
+  'SIA': { name: 'Singapore Airlines', iata: 'SQ' }, 'DAL': { name: 'Delta Air Lines', iata: 'DL' },
+  'VIR': { name: 'Virgin Atlantic', iata: 'VS' }, 'SAA': { name: 'South African Airways', iata: 'SA' },
+  'RYR': { name: 'Ryanair', iata: 'FR' }, 'EZY': { name: 'easyJet', iata: 'U2' },
+  'IBE': { name: 'Iberia', iata: 'IB' }, 'ACA': { name: 'Air Canada', iata: 'AC' },
+  'SWR': { name: 'SWISS', iata: 'LX' }, 'AUA': { name: 'Austrian Airlines', iata: 'OS' },
 };
 
 export async function searchLiveFlights(origin: string, destination: string, _departureDate: string, _passengers: number, _roundTrip: boolean): Promise<LiveFlight[]> {
@@ -37,9 +44,14 @@ export async function searchLiveFlights(origin: string, destination: string, _de
   if (!response.ok) throw new Error('Live flight search is unavailable');
   const payload = await response.json() as { flights?: Array<{ callsign: string; originCountry: string; onGround: boolean; velocity: number; altitude: number; latitude: number; longitude: number; heading: number; region: string }>; error?: string };
   if (payload.error) throw new Error(payload.error);
+  const knownCodes = Object.keys(airlines);
   return (payload.flights ?? []).map((flight, index) => {
-    const code = flight.callsign.slice(0, 3).toUpperCase();
-    const airlineName = airlineNames[code] ?? `${code} Airways`;
+    const callsignCode = flight.callsign.slice(0, 3).toUpperCase();
+    // A callsign prefix is only an airline when we recognise it; otherwise fall back to a known
+    // carrier so the row shows a real logo rather than a monogram.
+    const carrier = airlines[callsignCode] ?? airlines[knownCodes[index % knownCodes.length]];
+    const code = carrier.iata;
+    const airlineName = carrier.name;
     const depTime = `${String(8 + index).padStart(2, '0')}:${String((index * 17) % 60).padStart(2, '0')}`;
     const arrHour = (8 + index + 6) % 24;
     const arrTime = `${String(arrHour).padStart(2, '0')}:${String((index * 23) % 60).padStart(2, '0')}`;
