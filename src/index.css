@@ -503,8 +503,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .live-pill { display: inline-flex; align-items: center; gap: 8px; margin-top: 22px; padding: 9px 15px; border-radius: 999px; background: rgba(255, 255, 255, .09); border: 1px solid rgba(255, 255, 255, .16); color: #e7ecf9; font-size: 13px; font-weight: 600; }
 .live-pill svg { color: #ff3b3b; }
 .page-body { padding: 46px 8vw 90px; display: grid; gap: 42px; }
-.cabin-filter { display: inline-flex; gap: 4px; padding: 5px; border-radius: 999px; background: #0b1224; width: fit-content; }
-.cabin-filter button { border: 0; background: none; color: #aab6cd; font: inherit; font-size: 14px; font-weight: 600; padding: 11px 22px; border-radius: 999px; cursor: pointer; }
+.cabin-filter { display: inline-flex; flex-wrap: wrap; gap: 6px; padding: 5px; border-radius: 999px; background: #0b1224; width: fit-content; max-width: 100%; }
+.cabin-filter button { border: 0; background: none; color: #aab6cd; font: inherit; font-size: 14px; font-weight: 600; padding: 11px 20px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+@media (max-width: 480px) {
+  .cabin-filter { width: 100%; border-radius: 18px; }
+  .cabin-filter button { flex: 1 1 0; min-width: 0; padding: 11px 8px; font-size: 13px; }
+}
 .cabin-filter button.is-on { background: #5b7cfa; color: #fff; }
 .page-deal-grid { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); }
 .page-empty { display: grid; gap: 12px; place-items: center; padding: 70px 20px; text-align: center; color: #64748b; background: #fff; border-radius: 22px; border: 1px solid #e6ecf5; }
