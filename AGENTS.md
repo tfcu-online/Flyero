@@ -231,9 +231,15 @@ The desk on the admin Overview lists every booking. Each card's three-dot menu h
 confirm or flag the payment, download the documents, modify the booking, check the traveller in, and
 delete the booking.
 
-- **Confirm Payment** (`updateBooking(id, 'confirmed')`) sets the booking to `confirmed`, which the
-  desk paints **PAID**, awards mileage, emails the e-ticket, and pushes the approval notice to the
-  traveller's bell.
+- **Confirm Payment** (`updateBooking(id, 'confirmed')`) sets the booking to `confirmed` **and**
+  `payment_status` to `paid` (`paymentStatusFor` in `App.tsx`), which the desk paints **PAID**, awards
+  mileage, emails the e-ticket, and pushes the approval notice to the traveller's bell. Flagging writes
+  `payment_status: 'flagged'`. Both columns matter: the public ticket at `/verify/<ref>` reads
+  `payment_status` through `verify_ticket`, so writing `status` alone left confirmed tickets saying
+  *unpaid*. The Modify booking modal's status select writes both too, a new booking starts at
+  `pending` (`paid` when mileage covers the fare), and
+  `20270102100000_backfill_payment_status.sql` repairs rows confirmed before this fix. `VerifyPage`
+  prints those values as Paid / Unpaid / Awaiting confirmation / Flagged.
 - **Flag Payment** (`updateBooking(id, 'rejected')`, desk chip **Flagged**) emails the traveller and
   writes `notifyBookingFlagged` — a notification telling them there is a problem with their payment,
   to try again or open the support live chat. Bookings with no linked `user_id` only get the email;
