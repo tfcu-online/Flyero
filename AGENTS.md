@@ -209,24 +209,30 @@ as the footer rule, the scroll arrow or the chat launcher has to be mounted in `
 
 ## Travel documents
 
-`src/components/TravelDocuments.tsx` builds both PDFs from one function, `buildDocumentHtml`, which
-returns the markup that html2canvas rasterises. The e-ticket is 794 x 1123 px with square A4 corners;
-the boarding pass is the same sheet on a 768 x 476 px card with 22px rounded corners, so it is a little
-taller than the old 768 x 312 ATB strip and has room for the detail grid.
+`src/components/TravelDocuments.tsx` builds both documents from one function, `buildDocumentHtml`,
+which returns the markup that html2canvas rasterises.
 
-Both documents share one layout, and only differ in the size variables each sets on `.flydoc`
-(`--port-size`, `--time-size`, `--name-size`, `--qr-size`, `--grid-gap`, `--body-pad`, and so on), so a
-change to the sheet in `baseCss` reaches both. The parts, in order: navy photo header with the brand,
-the yellow verified badge (with its darker gold base strip) alone on the right of the header row (the
-reference is deliberately not printed in the header),
-the title (E-TICKET / BOARDING PASS, e-ticket also carries the "Issued by Flyero" line), the
-red-magenta-purple-blue gradient rule, a sheet with the faint boarding photo behind the route card and
-passenger strip with the green CONFIRMED tick, the three-column detail grid (the e-ticket adds a third
-row and the terms block), the QR block at the foot of the sheet with its SCAN TO VERIFY caption, and the
-red footer strip whose notice must stay on one line between the logo and the plane icon. The route card
-runs the full content width because the QR no longer sits beside it. The e-ticket vertical rhythm is measured off the signed-off sample: header 177px, gradient band 18px,
-flight card from 240px, passenger strip at 520px, grid rows 70px apart, terms block just above the
-footer. The terms block has no rule above it.
+The e-ticket prints on the signed-off artwork, `public/eticket-paper.png` (1448 x 2048). Every rule,
+label, gradient, the CONFIRMED tick, the conditions text and the red footer are part of that image; the
+markup adds only the values a booking supplies, positioned absolutely in the artwork's own pixel space,
+plus the QR inside the printed placeholder box (left 977, top 441, 410 px square). Do not redraw the
+sheet in CSS: when a value looks off, re-measure it against the completed sample the artwork was drawn
+from (`Picsart_27-01-02_02-33-01-529.png`) and adjust `left`/`right`/`top`/`font-size`. Values are set
+in Roboto (added to the `src/index.css` font import) with per-field `letter-spacing`, because the
+artwork tracks its small text out wide (times, dates, cities, the flight-time band) and sets the codes
+and passenger name tight. `"STOPS ·"` is printed on the paper, so `.stops-count` and `.stops-via` draw
+the count and the via list around it instead of reprinting the word. The e-ticket rasterises at 1.35x
+because the artwork is already print resolution; the PDF page stays 794 x 1123 px, so the 1448 px paper
+is downsampled to A4.
+
+The boarding pass is still assembled in CSS: the same sheet on a 768 x 476 px card with 22px rounded
+corners, so it is a little taller than the old 768 x 312 ATB strip and has room for the detail grid. It
+keeps the shared `baseCss` layout: navy photo header with the brand, the yellow verified badge (with its
+darker gold base strip) alone on the right of the header row (the reference is deliberately not printed
+in the header), the title, the red-magenta-purple-blue gradient rule, the sheet with the faint boarding
+photo behind the route card, the passenger strip with the green CONFIRMED tick, the three-column detail
+grid, the QR block with its SCAN TO VERIFY caption, and the red footer strip whose notice must stay on
+one line between the logo and the plane icon.
 
 Documents are rendered one at a time: `serialise()` queues them because the CSS is embedded in the
 markup and two documents sharing the DOM would bleed styles into each other.
