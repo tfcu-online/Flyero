@@ -225,14 +225,18 @@ the count and the via list around it instead of reprinting the word. The e-ticke
 because the artwork is already print resolution; the PDF page stays 794 x 1123 px, so the 1448 px paper
 is downsampled to A4.
 
-The boarding pass is still assembled in CSS: the same sheet on a 768 x 476 px card with 22px rounded
-corners, so it is a little taller than the old 768 x 312 ATB strip and has room for the detail grid. It
-keeps the shared `baseCss` layout: navy photo header with the brand, the yellow verified badge (with its
-darker gold base strip) alone on the right of the header row (the reference is deliberately not printed
-in the header), the title, the red-magenta-purple-blue gradient rule, the sheet with the faint boarding
-photo behind the route card, the passenger strip with the green CONFIRMED tick, the three-column detail
-grid, the QR block with its SCAN TO VERIFY caption, and the red footer strip whose notice must stay on
-one line between the logo and the plane icon.
+The downloadable boarding pass carries the same sheet as the e-ticket, minus the terms, on 12 x 5 in
+landscape stock: the page is 1152 x 480 jsPDF px (96 px to the inch) and the layout is written at
+1800 x 750 CSS px (150 px to the inch) and rasterised at 2x, so the file is 300 dpi with no resampling.
+It keeps the shared `baseCss` layout with the header (brand, badge and `REF <code>` on one row, then the
+title and the subtitle), the gradient rule, the route card beside the QR, the passenger strip with the
+green CONFIRMED tick, the three-column detail grid, and the red footer strip whose notice stays on one
+line between the logo and the plane icon. Vertical space is the binding constraint on a 5 in tall sheet,
+so the block sizes are tuned to fit 750 px exactly — measure `buildDocumentHtml(..., "boarding")` in the
+browser (`.head`/`.sheet`/`.body`/`.grid` heights, `scrollHeight` must stay 750) before changing them.
+The route, passenger and grid blocks fill the sheet's height, so nothing may grow without something else
+shrinking. PDF pages embed a JPEG of the raster (0.95) rather than the PNG: the 300 dpi PNG is ~16 MB and
+the JPEG is ~0.4 MB, which matters because these are downloaded on phones.
 
 html2canvas measures a font's ascent by appending a hidden 1px `<img>` probe to `<body>`,
 and Tailwind's preflight makes every `<img>` a block box. The probe then drops onto the next

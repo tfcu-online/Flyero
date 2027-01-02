@@ -92,9 +92,13 @@ const ETICKET_HEIGHT = 1123;
    Values are placed over it in the artwork's own pixel space. */
 const PAPER_WIDTH = 1448;
 const PAPER_HEIGHT = 2048;
-// IATA ATB boarding pass stock is 203.2 x 82.55 mm (8 x 3.25 in) — a 2.46:1 card.
-const BOARDING_WIDTH = 768;
-const BOARDING_HEIGHT = 580;
+/* The downloadable boarding pass is a 12 x 5 in landscape sheet carrying the same layout as
+   the e-ticket without the terms. Laid out at 150 px to the inch and rasterised at 2x, so the
+   file is 300 dpi. jsPDF measures px at 96 to the inch. */
+const PASS_WIDTH = 1800;
+const PASS_HEIGHT = 750;
+const PASS_PDF_WIDTH = 12 * 96;
+const PASS_PDF_HEIGHT = 5 * 96;
 
 const footerNotice =
   "Arrive at the airport 2 hours before departure · Gate closes 30 minutes before boarding";
@@ -154,15 +158,23 @@ export function buildDocumentHtml(
     ? stopoverCities.join(" -> ")
     : "Non-stop";
   const stopCount = stopoverCities.length;
-  const stopsCell = stopCount
-    ? `${stopCount} stop${stopCount > 1 ? "s" : ""} · via ${stopoverLabel}`
-    : "Non-stop";
   const landingDate = arrivalDate(
     booking.travel_date,
     booking.flights?.departure_time,
     booking.flights?.arrival_time,
     booking.flights?.duration,
   );
+
+  const reference = booking.booking_reference;
+  const stopsVia = stopCount
+    ? `VIA ${stopoverLabel.toUpperCase()}`
+    : "DIRECT";
+  const flightTimeLabel = String(booking.flights?.duration ?? "--")
+    .toUpperCase()
+    .replace(/\s+/g, "");
+  const passStops = stopCount
+    ? `${stopCount} stop${stopCount > 1 ? "s" : ""} · via ${stopoverLabel}`
+    : "0 stops · direct";
 
   // Shared reset: every document renders upright, non-italic text on a single baseline grid.
   const baseCss = `
@@ -219,51 +231,75 @@ export function buildDocumentHtml(
   `;
 
   if (isBoarding) {
-    const boardingCells = [
-      ["Reference", booking.booking_reference],
-      ["Date", longDate(booking.travel_date)],
+    // Same sheet as the e-ticket — header, route card, passenger, detail grid, QR and footer —
+    // on 12 x 5 in landscape stock and without the terms block.
+    const boardingCells: [string, string][] = [
+      ["Reference", reference],
+      ["Travel date", longDate(booking.travel_date)],
       ["Airline", airline],
       ["Cabin", "Economy"],
       ["Seat", seat],
-      ["Boarding group", booking.boarding_group ? `Group ${booking.boarding_group}` : "--"],
-    ]
-      .map(
-        ([label, value]) =>
-          `<div><small>${esc(label)}</small><strong>${esc(value)}</strong></div>`,
-      )
-      .join("");
+      ["Routing", stopoverLabel],
+      ["Passenger type", "Adult"],
+      ["Gender", gender],
+      ["Total paid", `${Number(booking.total_amount).toLocaleString("en-US")} USD`],
+    ];
 
-    return `<div class="flydoc" xmlns="http://www.w3.org/1999/xhtml">
+    return `<div class="flydoc pass-paper" xmlns="http://www.w3.org/1999/xhtml">
     <style>
       ${baseCss}
-      /* Boarding pass stock: the e-ticket sheet on a rounded card, a little taller than before. */
-      .flydoc {
-        width: ${BOARDING_WIDTH}px; height: ${BOARDING_HEIGHT}px; border-radius: 22px;
-        --port-size: 22px; --port-city: 9.5px; --time-size: 24px; --date-size: 9px; --meta-size: 8.5px;
-        --label-size: 7.5px; --value-size: 10.5px; --name-size: 23px; --qr-size: 80px;
-        --route-pad: 11px 14px; --route-gap: 0; --times-gap: 9px; --meta-gap: 9px; --pax-pad: 8px 0 7px;
-        --grid-gap: 7px 14px; --grid-pad: 4px; --sheet-gap: 9px; --body-pad: 13px 22px 16px; --qr-gap: 20px;
-      }
-      .flydoc .head { border-radius: 22px 22px 0 0; display: block; position: relative; background-image: url('${esc(photo)}'); background-size: cover; background-position: center; color: #fff; padding: 15px 22px 14px; }
-      .flydoc .head:before { content: ''; position: absolute; inset: 0; background: linear-gradient(112deg, rgba(6, 16, 44, 0.96) 20%, rgba(9, 26, 74, 0.9) 62%, rgba(12, 40, 110, 0.78)); }
-      .flydoc .head > * { position: relative; }
-      .flydoc .head-top { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
-      .flydoc .head .brand { font-size: 21px; display: inline-flex; align-items: center; gap: 8px; line-height: 1; }
-      .flydoc .head-right { display: flex; align-items: center; gap: 13px; }
-      .flydoc .head .badge { font-size: 9px; padding: 7px 14px; }
-      .flydoc .head .ref { font-size: 12px; font-weight: 800; letter-spacing: 1.4px; color: #ffffff; white-space: nowrap; line-height: 1; }
-      .flydoc .head h1 { margin: 13px 0 0; font-size: 30px; line-height: 1; font-weight: 800; letter-spacing: -0.8px; text-transform: uppercase; }
-      .flydoc .rule { height: 6px; }
-      .flydoc .status b { font-size: 10.5px; }
-      .flydoc .bar { border-radius: 0 0 22px 22px; }
-      .flydoc .bar .bar-note { font-size: 9.5px; }
+      .flydoc.pass-paper { position: relative; width: ${PASS_WIDTH}px; height: ${PASS_HEIGHT}px; overflow: hidden; background: #ffffff; color: #0a1633; font-family: Roboto, "Helvetica Neue", Arial, sans-serif; }
+      /* Header */
+      .flydoc.pass-paper .head { flex: none; position: relative; padding: 18px 40px 18px; background-image: url('${esc(photo)}'); background-size: cover; background-position: center 40%; color: #ffffff; }
+      .flydoc.pass-paper .head:before { content: ''; position: absolute; inset: 0; background: linear-gradient(112deg, rgba(6, 16, 44, .96) 20%, rgba(9, 26, 74, .9) 62%, rgba(12, 40, 110, .78)); }
+      .flydoc.pass-paper .head > * { position: relative; }
+      .flydoc.pass-paper .head-top { display: flex; align-items: center; justify-content: space-between; gap: 30px; }
+      .flydoc.pass-paper .brand { display: inline-flex; align-items: center; gap: 12px; font-size: 32px; font-weight: 700; letter-spacing: -0.5px; line-height: 1; }
+      .flydoc.pass-paper .brand-logo { width: 38px; height: 38px; border-radius: 8px; }
+      .flydoc.pass-paper .head-right { display: flex; align-items: center; gap: 30px; }
+      .flydoc.pass-paper .badge { font-size: 14px; padding: 10px 20px; letter-spacing: 1.7px; border-bottom-width: 5px; }
+      .flydoc.pass-paper .ref { font-size: 21px; font-weight: 500; letter-spacing: 3.2px; color: #ffffff; line-height: 1; white-space: nowrap; }
+      .flydoc.pass-paper .ref b { font-weight: 700; letter-spacing: 1.8px; }
+      .flydoc.pass-paper h1 { margin: 12px 0 0; font-size: 60px; line-height: 1; font-weight: 700; letter-spacing: -1.2px; text-transform: uppercase; }
+      .flydoc.pass-paper .sub { margin: 8px 0 0; font-size: 15px; font-weight: 500; letter-spacing: 3px; color: #cfd9f2; }
+      .flydoc.pass-paper .rule { height: 8px; }
+      /* Body: route card and QR, then the passenger, then the detail grid. */
+      .flydoc.pass-paper .body { flex: 1 1 auto; display: grid; grid-template-columns: 1fr 300px; grid-template-rows: auto auto auto; gap: 14px 40px; align-content: space-between; padding: 10px 44px 14px; }
+      .flydoc.pass-paper .route { grid-column: 1; grid-row: 1; border: 1px solid #e2e8f5; background: rgba(255, 255, 255, .95); padding: 9px 24px 8px; }
+      .flydoc.pass-paper .ports { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 22px; }
+      .flydoc.pass-paper .port b { font-size: 42px; font-weight: 700; letter-spacing: -1.2px; line-height: 1; color: #0a1633; }
+      .flydoc.pass-paper .port span { display: block; font-size: 17px; color: #808b9e; margin-top: 3px; letter-spacing: 0.9px; }
+      .flydoc.pass-paper .port.right { text-align: right; }
+      .flydoc.pass-paper .times { gap: 40px; margin-top: 6px; }
+      .flydoc.pass-paper .times small { font-size: 14px; font-weight: 500; letter-spacing: 2.4px; }
+      .flydoc.pass-paper .times b { font-size: 34px; font-weight: 700; letter-spacing: 2.4px; margin-top: 4px; line-height: 1; color: #0a1633; }
+      .flydoc.pass-paper .times span { font-size: 16px; letter-spacing: 0.9px; color: #767e8c; margin-top: 6px; }
+      .flydoc.pass-paper .meta { margin-top: 6px; padding-top: 6px; font-size: 15px; letter-spacing: 2.2px; font-weight: 500; color: #7d879a; }
+      .flydoc.pass-paper .qrblock { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; }
+      .flydoc.pass-paper .qrblock .qr { width: 168px; height: 168px; }
+      .flydoc.pass-paper .qrblock small { font-size: 11px; font-weight: 500; letter-spacing: 2.2px; text-transform: uppercase; color: #7d879a; }
+      .flydoc.pass-paper .passenger { grid-column: 1 / span 2; grid-row: 2; display: flex; align-items: center; justify-content: space-between; gap: 30px; border-bottom: 1px solid #e2e8f5; padding-bottom: 6px; }
+      .flydoc.pass-paper .passenger small { display: block; font-size: 14px; font-weight: 500; letter-spacing: 3px; text-transform: uppercase; color: #7d879a; }
+      .flydoc.pass-paper .passenger .name { display: block; margin-top: 4px; font-size: 40px; font-weight: 700; letter-spacing: -0.8px; color: #0a1633; line-height: 1; }
+      .flydoc.pass-paper .status b { font-size: 20px; letter-spacing: 3.6px; }
+      .flydoc.pass-paper .grid { grid-column: 1 / span 2; grid-row: 3; grid-template-columns: repeat(3, 1fr); gap: 4px 40px; }
+      .flydoc.pass-paper .grid div { border-bottom: 1px solid #e6ebf6; padding-bottom: 2px; }
+      .flydoc.pass-paper .grid small { font-size: 13px; font-weight: 500; letter-spacing: 2.2px; color: #7d879a; }
+      .flydoc.pass-paper .grid strong { font-size: 20px; font-weight: 500; letter-spacing: -0.4px; color: #0a1633; margin-top: 5px; line-height: 1; }
+      .flydoc.pass-paper .sheet:before { opacity: .2; }
+.flydoc.pass-paper .sheet:after { background: linear-gradient(180deg, rgba(250, 251, 255, .72) 0%, rgba(240, 245, 253, .9) 100%); }
+.flydoc.pass-paper .bar { padding: 0 44px; }
     </style>
     <div class="head">
       <div class="head-top">
-        <span class="brand"><img class="brand-logo" src="${esc(brandMark())}" style="width:21px;height:21px" /><span class="word">Flyero<span class="dot">.</span></span></span>
-        <span class="head-right"><span class="badge">${esc(badge)}</span></span>
+        <span class="brand"><img class="brand-logo" src="${esc(brandMark())}" alt="" /><span class="word">Flyero<span class="dot">.</span></span></span>
+        <span class="head-right">
+          <span class="badge">${esc(badge)}</span>
+          <span class="ref"><b>REF</b> ${esc(reference)}</span>
+        </span>
       </div>
       <h1>${esc(title)}</h1>
+      <p class="sub">Issued by Flyero · Electronic document ${esc(reference)}</p>
     </div>
     <div class="rule"></div>
     <div class="sheet">
@@ -275,33 +311,31 @@ export function buildDocumentHtml(
             <div class="port right"><b>${esc(destinationCode)}</b><span>${esc(destination)}</span></div>
           </div>
           <div class="times">
-            <div class="time"><small>Departure</small><b>${esc(departureTime)}</b><span>${esc(compactDate(booking.travel_date))}</span></div>
-            <div class="time right"><small>Arrival</small><b>${esc(arrivalTime)}</b><span>${esc(compactDate(landingDate))}</span></div>
+            <div class="time"><small>Departure</small><b>${esc(clockLabel(departureTime))}</b><span>${esc(compactDate(booking.travel_date))}</span></div>
+            <div class="time right"><small>Arrival</small><b>${esc(clockLabel(arrivalTime))}</b><span>${esc(compactDate(landingDate))}</span></div>
           </div>
-          <div class="meta"><span>Flight time ${esc(booking.flights?.duration ?? "--")}</span><span>${esc(stopsCell)}</span></div>
+          <div class="meta"><span>Flight time ${esc(flightTimeLabel)}</span><span>${esc(passStops)}</span></div>
+        </div>
+        <div class="qrblock">
+          <img class="qr" src="${esc(qrDataUrl)}" alt="" />
+          <small>Scan to verify</small>
         </div>
         <div class="passenger">
           <div><small>Passenger</small><span class="name">${esc(booking.passenger_name)}</span></div>
-          ${statusChip("Confirmed", 16, "light")}
+          ${statusChip("Confirmed", 34, "light")}
         </div>
-        <div class="grid">${boardingCells}</div>
-        <div class="foot-qr">
-          <img class="qr" src="${esc(qrDataUrl)}" />
-          <small>Scan to verify</small>
-        </div>
+        <div class="grid">${boardingCells
+          .map(
+            ([label, value]) =>
+              `<div><small>${esc(label)}</small><strong>${esc(value)}</strong></div>`,
+          )
+          .join("")}</div>
       </div>
     </div>
-    ${footerBar(9.5, 18, 42)}
+    ${footerBar(15, 26, 54)}
   </div>`;
   }
 
-  const reference = booking.booking_reference;
-  const stopsVia = stopCount
-    ? `VIA ${stopoverLabel.toUpperCase()}`
-    : "DIRECT";
-  const flightTimeLabel = String(booking.flights?.duration ?? "--")
-    .toUpperCase()
-    .replace(/\s+/g, "");
   const paperCells: [string, string][] = [
     ["g-ref", reference],
     ["g-date", longDate(booking.travel_date)],
@@ -392,7 +426,7 @@ let sharedLayer: HTMLDivElement | null = null;
 function getLayer() {
   if (!sharedLayer) {
     sharedLayer = document.createElement("div");
-    sharedLayer.style.cssText = `position: fixed; left: -10000px; top: 0; width: ${PAPER_WIDTH}px;`;
+    sharedLayer.style.cssText = `position: fixed; left: -10000px; top: 0; width: ${Math.max(PAPER_WIDTH, PASS_WIDTH)}px;`;
     document.body.appendChild(sharedLayer);
   }
   return sharedLayer;
@@ -401,13 +435,15 @@ function getLayer() {
 export function renderDocument(
   booking: Booking,
   kind: DocumentKind,
+  format: "png" | "jpeg" = "png",
 ): Promise<string> {
-  return serialise(() => renderDocumentNow(booking, kind));
+  return serialise(() => renderDocumentNow(booking, kind, format));
 }
 
 async function renderDocumentNow(
   booking: Booking,
   kind: DocumentKind,
+  format: "png" | "jpeg",
 ): Promise<string> {
   const qrDataUrl = await QRCode.toDataURL(verifyUrl(booking.booking_reference), {
     margin: 0,
@@ -431,14 +467,19 @@ async function renderDocumentNow(
   try {
     await document.fonts.ready;
     const canvas = await html2canvas(node, {
-      // The e-ticket artwork is already print resolution, the pass card needs the extra samples.
-      scale: kind === "boarding" ? 2.4 : 1.35,
+      // The e-ticket artwork is already print resolution; the pass sheet is laid out at 150 px
+      // to the inch, so 2x gives it the same 300 dpi.
+      scale: kind === "boarding" ? 2 : 1.35,
       // A transparent backdrop lets the rounded boarding-pass stock keep its corners.
       backgroundColor: kind === "boarding" ? undefined : "#ffffff",
       useCORS: true,
       logging: false,
     });
-    return canvas.toDataURL("image/png");
+    // PDF pages embed the raster as JPEG: the 300 dpi PNG runs to ~16 MB, a slow download on a
+    // phone, while the same page as JPEG stays around 2 MB.
+    return format === "jpeg"
+      ? canvas.toDataURL("image/jpeg", 0.95)
+      : canvas.toDataURL("image/png");
   } finally {
     probeFix.remove();
     node.remove();
@@ -454,17 +495,17 @@ async function downloadPng(booking: Booking, kind: DocumentKind) {
 }
 
 async function buildPdf(booking: Booking, kind: DocumentKind) {
-  const dataUrl = await renderDocument(booking, kind);
+  const dataUrl = await renderDocument(booking, kind, "jpeg");
   const isBoarding = kind === "boarding";
-  const width = isBoarding ? BOARDING_WIDTH : ETICKET_WIDTH;
-  const height = isBoarding ? BOARDING_HEIGHT : ETICKET_HEIGHT;
+  const width = isBoarding ? PASS_PDF_WIDTH : ETICKET_WIDTH;
+  const height = isBoarding ? PASS_PDF_HEIGHT : ETICKET_HEIGHT;
   const pdf = new jsPDF({
     unit: "px",
     format: [width, height],
     orientation: isBoarding ? "landscape" : "portrait",
     hotfixes: ["px_scaling"],
   });
-  pdf.addImage(dataUrl, "PNG", 0, 0, width, height);
+  pdf.addImage(dataUrl, "JPEG", 0, 0, width, height);
   return pdf;
 }
 
