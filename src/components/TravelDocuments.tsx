@@ -420,6 +420,14 @@ async function renderDocumentNow(
   host.innerHTML = buildDocumentHtml(booking, kind, qrDataUrl);
   const node = host.firstElementChild as HTMLElement;
   layer.appendChild(node);
+  // html2canvas measures a font's ascent with a hidden 1px <img> probe appended to <body>.
+  // Tailwind's preflight makes every <img> a block box, which drops the probe onto the next
+  // line, so it reports a whole line box as the ascent and draws every text run about 0.4em
+  // too low. Keep the probe inline for the duration of the render.
+  const probeFix = document.createElement("style");
+  probeFix.textContent =
+    'body > div[style*="white-space: nowrap"] > img{display:inline-block !important}';
+  document.head.appendChild(probeFix);
   try {
     await document.fonts.ready;
     const canvas = await html2canvas(node, {
@@ -432,6 +440,7 @@ async function renderDocumentNow(
     });
     return canvas.toDataURL("image/png");
   } finally {
+    probeFix.remove();
     node.remove();
   }
 }
