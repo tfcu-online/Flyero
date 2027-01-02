@@ -296,6 +296,86 @@ export async function listMyNotifications(): Promise<AppNotification[]> {
   return (data as AppNotification[]) ?? [];
 }
 
+/** A notification aimed at one traveller, with that traveller's read / dismissed state. */
+export type TravellerNotice = {
+  id: string;
+  title: string;
+  body: string;
+  severity: string;
+  created_at: string;
+  read: boolean;
+  dismissed: boolean;
+};
+
+/**
+ * Notifications addressed to one traveller — the messages the bell and the header banner show.
+ * Broadcasts stay in the profile inbox; only messages aimed at this account belong here.
+ */
+export async function listTravellerNotices(userId: string): Promise<TravellerNotice[]> {
+  const { data, error } = await supabase
+    .from('notifications')
+    .select('id, title, body, severity, created_at')
+    .eq('user_id', userId)
+    .eq('active', true)
+    .order('created_at', { ascending: false })
+    .limit(10);
+  if (error || !data) return [];
+  const items = data as Array<Omit<TravellerNotice, 'read' | 'dismissed'>>;
+  if (items.length === 0) return [];
+  const { data: reads } = await supabase
+    .from('notification_reads')
+    .select('notification_id, read_at, dismissed_at')
+    .eq('user_id', userId)
+    .in('notification_id', items.map((item) => item.id));
+  const seen = new Map(
+    ((reads ?? []) as Array<{ notification_id: string; read_at: string | null; dismissed_at: string | null }>).map(
+      (row) => [row.notification_id, row],
+    ),
+  );
+  return items.map((item) => ({
+    ...item,
+    read: Boolean(seen.get(item.id)?.read_at),
+    dismissed: Boolean(seen.get(item.id)?.dismissed_at),
+  }));
+}
+
+/** Marks a notice read, or read and dismissed so the banner stops coming back. */
+export async function markNotice(userId: string, notificationId: string, dismiss: boolean): Promise<void> {
+  const now = new Date().toISOString();
+  await supabase
+    .from('notification_reads')
+    .upsert(
+      {
+        notification_id: notificationId,
+        user_id: userId,
+        read_at: now,
+        ...(dismiss ? { dismissed_at: now } : {}),
+      },
+      { onConflict: 'notification_id,user_id' },
+    );
+}
+
+/** Tells one traveller their booking cleared, so they can check in and collect the pass. */
+export async function notifyBookingConfirmed(input: {
+  userId: string;
+  reference: string;
+  route: string;
+  travelDate: string;
+  createdBy?: string | null;
+}): Promise<string | null> {
+  const { error } = await supabase.from('notifications').insert({
+    title: 'Payment confirmed — check in and download your boarding pass',
+    body:
+      `Your flight ${input.route} on ${input.travelDate} (REF ${input.reference}) is confirmed and your payment has been approved. ` +
+      'You can now check in online, then view and download your boarding pass from the menu section of your profile for a seamless experience.',
+    audience: 'selected',
+    user_id: input.userId,
+    severity: 'success',
+    created_by: input.createdBy ?? null,
+  });
+  return error?.message ?? null;
+}
+
 const PROOF_BUCKET = 'payment-proofs';
 
 /** Stores a gift card photo in the private bucket and returns its path. */
