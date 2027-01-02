@@ -95,6 +95,9 @@ type SearchMode = 'round' | 'oneway';
 type FlightSource = 'live' | 'isft';
 
 const BOOKING_COLUMNS = '*, flights(origin_code, destination_code, origin_city, destination_city, airline, airline_code, departure_time, arrival_time, duration, stops, stopover_cities, image_url)';
+// The public ticket shows bookings.payment_status, which no longer follows status on its own.
+const paymentStatusFor = (status: string) =>
+  status === 'confirmed' ? { payment_status: 'paid' } : status === 'rejected' ? { payment_status: 'flagged' } : {};
 const HISTORY_LABELS: Record<string, string> = { confirmed: 'Confirm Payment', flagged: 'Flag Payment', cancelled: 'Cancel booking', checked_in: 'Desk check-in', deleted: 'Deleted' };
 const money = (value: number) => '$' + value.toLocaleString('en-US');
 const airlineStyle = (code: string) => { const c = airlineColors[code.toUpperCase()] ?? { bg: '#f1f5fc', color: '#0a1530' }; return { background: c.bg, color: c.color }; };
@@ -290,6 +293,7 @@ function App() {
       travel_insurance: form.get('travel_insurance') === 'true',
       addons_total: Number(form.get('checked_bags') ?? 0) * 65 + (form.get('priority_boarding') === 'true' ? 29 : 0) + (form.get('travel_insurance') === 'true' ? 42 : 0),
       status: 'pending',
+      payment_status: payable ? 'pending' : 'paid',
       payment_method: String(form.get('payment_method') ?? ''),
       payment_txid: String(form.get('payment_txid') ?? '').trim() || null,
       payment_proof_path: proofPaths.join(',') || null,
@@ -299,7 +303,7 @@ function App() {
     let { data } = await supabase.from('bookings').insert(booking).select(bookingColumns).maybeSingle();
     if (!data) {
       // The mileage and TXID columns arrive with a migration; a booking must still go through before it runs.
-      const fallback = Object.fromEntries(Object.entries(booking).filter(([key]) => !['payment_txid', 'mileage_used', 'payment_proof_path', 'boarding_group', 'ticket_number'].includes(key)));
+      const fallback = Object.fromEntries(Object.entries(booking).filter(([key]) => !['payment_txid', 'mileage_used', 'payment_proof_path', 'boarding_group', 'ticket_number', 'payment_status'].includes(key)));
       ({ data } = await supabase.from('bookings').insert(fallback).select(bookingColumns).maybeSingle());
     }
     let created: Booking | null = null;
@@ -676,6 +680,7 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
       seat_number: String(form.get('seat_number') ?? ''),
       total_amount: Number(form.get('total_amount')),
       status: String(form.get('status')),
+      ...paymentStatusFor(String(form.get('status'))),
     };
     // The carrier lives on the flight row, so an airline correction is written there.
     const airline = String(form.get('airline') ?? '').trim();
@@ -702,7 +707,7 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
     let { data } = await supabase.from('bookings').update(patch).eq('id', editingBooking.id).select(BOOKING_COLUMNS).maybeSingle();
     if (!data) {
       // Arrival date arrives with a migration; the rest of the correction must still save.
-      const rest = Object.fromEntries(Object.entries(patch).filter(([key]) => key !== 'arrival_date'));
+      const rest = Object.fromEntries(Object.entries(patch).filter(([key]) => key !== 'arrival_date' && key !== 'payment_status'));
       ({ data } = await supabase.from('bookings').update(rest).eq('id', editingBooking.id).select(BOOKING_COLUMNS).maybeSingle());
     }
     if (data) onBookingsChange(bookings.map((booking) => booking.id === editingBooking.id ? data as Booking : booking));
@@ -768,8 +773,8 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
     void loadHistory();
   };
   const updateBooking = async (id: string, status: string) => {
-    await supabase.from('bookings').update({ status }).eq('id', id);
-    onBookingsChange(bookings.map((booking) => booking.id === id ? { ...booking, status } : booking));
+    await supabase.from('bookings').update({ status, ...paymentStatusFor(status) }).eq('id', id);
+    onBookingsChange(bookings.map((booking) => booking.id === id ? { ...booking, status, ...paymentStatusFor(status) } : booking));
     const target = bookings.find((booking) => booking.id === id);
     if (!target) return;
     const moved = { ...target, status };
