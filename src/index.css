@@ -364,6 +364,8 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 .team-card-actions select { height: 38px; border-radius: 10px; background: #fff; border: 1px solid rgba(18, 28, 56, .16); color: #101a34; padding: 0 10px; font-size: 12px; }
 .team-owner { font-size: 11px; text-transform: uppercase; letter-spacing: 1px; color: #7b869c; }
 .icon-button { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: #fff; border: 1px solid rgba(18, 28, 56, .16); color: #101a34; }
+.header-actions .icon-button { background: transparent; border-color: transparent; color: #ffffff; }
+.header-actions .icon-button:hover { background: rgba(255, 255, 255, .12); border-color: rgba(255, 255, 255, .24); }
 .icon-button.danger { color: #d92b2b; }
 .security-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; margin-top: 16px; }
 .security-card { display: grid; gap: 12px; align-content: start; padding: 20px; border-radius: 16px; background: #fff; border: 1px solid rgba(18, 28, 56, .1); }
