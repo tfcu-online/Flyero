@@ -42,6 +42,15 @@ const compactDate = (value: string) =>
 const isoDate = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 
+/** 18:35 and 6:35 PM both print as 6:35 PM. */
+const clockLabel = (value?: string | null) => {
+  const match = /^(\d{1,2}):(\d{2})\s*(am|pm)?$/i.exec((value ?? "").trim());
+  if (!match) return value ?? "--:--";
+  const suffix = match[3] ?? (Number(match[1]) >= 12 ? "PM" : "AM");
+  const hours = match[3] ? Number(match[1]) : Number(match[1]) % 12 || 12;
+  return `${hours}:${match[2]} ${suffix.toUpperCase()}`;
+};
+
 const clockMinutes = (value?: string | null) => {
   const match = /^(\d{1,2}):(\d{2})/.exec(value ?? "");
   return match ? Number(match[1]) * 60 + Number(match[2]) : null;
@@ -79,6 +88,10 @@ export const verifyUrl = (reference: string) => {
 
 const ETICKET_WIDTH = 794;
 const ETICKET_HEIGHT = 1123;
+/* The signed-off e-ticket artwork: every rule, label, term and footer is printed on it.
+   Values are placed over it in the artwork's own pixel space. */
+const PAPER_WIDTH = 1448;
+const PAPER_HEIGHT = 2048;
 // IATA ATB boarding pass stock is 203.2 x 82.55 mm (8 x 3.25 in) — a 2.46:1 card.
 const BOARDING_WIDTH = 768;
 const BOARDING_HEIGHT = 580;
@@ -89,12 +102,6 @@ const footerNotice =
 const ruleGradient =
   "linear-gradient(90deg, #ff3b3b 0%, #e83f8f 24%, #a13bff 50%, #4a6bff 74%, #6fa8ff 100%)";
 
-const disclaimers = [
-  "This is a simulated Flyero booking record. Scan the QR code on this ticket to confirm it is authentic and to view the live itinerary for this booking.",
-  "The named passenger must present a valid passport or national identity document at check-in. Tickets cannot be transferred to another traveller.",
-  "Carriage is subject to the Flyero Conditions of Carriage and the operating airline's own terms. Fares include the base fare and taxes shown at booking; optional bags, seats and insurance are itemised separately.",
-];
-
 const planeIcon = (size: number, color = "#ffffff") =>
   `<svg class="plane" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${color}" aria-hidden="true"><path d="M21.6 11.1 13.4 8.9 9.7 2.4c-.2-.3-.5-.5-.9-.5h-1c-.5 0-.8.4-.7.9l1.4 6.9-4.1-1.2-1.6-2c-.2-.2-.4-.3-.7-.3h-.8c-.4 0-.7.4-.6.8l.9 4.2-.9 4.2c-.1.4.2.8.6.8h.8c.3 0 .5-.1.7-.3l1.6-2 4.1-1.2-1.4 6.9c-.1.5.2.9.7.9h1c.4 0 .7-.2.9-.5l3.7-6.5 8.2-2.2c.5-.1.8-.5.8-1s-.3-.9-.8-1z"/></svg>`;
 
@@ -103,6 +110,9 @@ const tickIcon = (size: number) =>
 
 const statusChip = (label: string, size: number, tone: "light" | "dark") =>
   `<span class="status status-${tone}"><b>${esc(label)}</b>${tickIcon(size)}</span>`;
+
+const paperUrl = () =>
+  `${typeof window !== "undefined" && window.location.origin ? window.location.origin : ""}/eticket-paper.png`;
 
 const brandMark = () =>
   `${typeof window !== "undefined" && window.location.origin ? window.location.origin : ""}/flyero-mark.png`;
@@ -285,92 +295,86 @@ export function buildDocumentHtml(
   </div>`;
   }
 
-  const infoCells = [
-    ["Reference", booking.booking_reference],
-    ["Travel date", longDate(booking.travel_date)],
-    ["Airline", airline],
-    ["Cabin", "Economy"],
-    ["Seat", seat],
-    ["Routing", stopoverLabel],
-    ["Passenger type", "Adult"],
-    ["Gender", gender],
-    ["Total paid", `${Number(booking.total_amount).toLocaleString("en-US")} USD`],
+  const reference = booking.booking_reference;
+  const stopsVia = stopCount
+    ? `VIA ${stopoverLabel.toUpperCase()}`
+    : "DIRECT";
+  const flightTimeLabel = String(booking.flights?.duration ?? "--")
+    .toUpperCase()
+    .replace(/\s+/g, "");
+  const paperCells: [string, string][] = [
+    ["g-ref", reference],
+    ["g-date", longDate(booking.travel_date)],
+    ["g-airline", airline],
+    ["g-cabin", "Economy"],
+    ["g-seat", seat],
+    ["g-routing", stopoverLabel],
+    ["g-type", "Adult"],
+    ["g-gender", gender],
+    ["g-total", `${Number(booking.total_amount).toLocaleString("en-US")} USD`],
   ];
-  const cells = infoCells
-    .map(
-      ([label, value]) =>
-        `<div><small>${esc(label)}</small><strong>${esc(value)}</strong></div>`,
-    )
-    .join("");
-  const terms = disclaimers
-    .map((line) => `<li>${esc(line)}</li>`)
-    .join("");
 
-  return `<div class="flydoc" xmlns="http://www.w3.org/1999/xhtml">
+  // Everything is measured off the artwork: labels, rules, terms and the footer stay untouched,
+  // only the values the booking supplies are printed on top, at the position they occupy on it.
+  return `<div class="flydoc et-paper" xmlns="http://www.w3.org/1999/xhtml">
     <style>
-      ${baseCss}
-      /* A4 paper: square corners, no card rounding. */
-      .flydoc {
-        width: ${ETICKET_WIDTH}px; height: ${ETICKET_HEIGHT}px; border-radius: 0;
-        --grid-gap: 28px 20px; --body-pad: 45px 34px 10px; --route-gap: 43px; --pax-pad: 16px 0 14px; --qr-size: 100px;
-      }
-      .flydoc .head { display: block; position: relative; background-image: url('${esc(photo)}'); background-size: cover; background-position: center; color: #fff; padding: 20px 34px 20px; min-height: 177px; }
-      .flydoc .head:before { content: ''; position: absolute; inset: 0; background: linear-gradient(112deg, rgba(6, 16, 44, 0.96) 20%, rgba(9, 26, 74, 0.9) 62%, rgba(12, 40, 110, 0.78)); }
-      .flydoc .head > * { position: relative; }
-      .flydoc .head-top { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
-      .flydoc .head .brand { font-size: 25px; display: inline-flex; align-items: center; gap: 10px; line-height: 1; }
-      .flydoc .head-right { display: flex; align-items: center; gap: 14px; }
-      .flydoc .head .badge { font-size: 10.5px; padding: 8px 18px; }
-      .flydoc .head .ref { font-size: 15px; font-weight: 800; letter-spacing: 1.8px; color: #ffffff; white-space: nowrap; line-height: 1; display: inline-flex; align-items: center; }
-      .flydoc .head-title { display: flex; align-items: center; gap: 20px; margin-top: 22px; }
-      .flydoc .head h1 { margin: 0; font-size: 54px; line-height: 1; font-weight: 800; letter-spacing: -1.4px; text-transform: uppercase; }
-      .flydoc .head p { margin: 14px 0 0; font-size: 12.5px; letter-spacing: 0.5px; color: #cfd9f2; }
-      .flydoc .rule { height: 18px; }
-      .flydoc .status b { font-size: 13px; }
-      .flydoc .passenger .status { align-items: center; }
-      .flydoc .terms { flex: none; margin: 14px 34px 32px; padding-top: 12px; text-align: justify; }
-      .flydoc .terms h2 { margin: 0 0 10px; font-size: 11px; font-weight: 800; letter-spacing: 1.7px; text-transform: uppercase; color: #0b1736; }
-      .flydoc .terms ul { margin: 0; padding-left: 16px; list-style: disc outside; }
-      .flydoc .terms li::marker { color: #8a97ae; }
-      .flydoc .terms li { font-size: 9.4px; line-height: 1.32; color: #4d5b75; margin-bottom: 5px; text-align: justify; }
-      .flydoc .bar .bar-note { font-size: 11px; }
+      .flydoc.et-paper { position: relative; width: ${PAPER_WIDTH}px; height: ${PAPER_HEIGHT}px; background: #ffffff; overflow: hidden; font-family: Roboto, "Helvetica Neue", Arial, sans-serif; font-style: normal; font-synthesis: none; color: #0a1633; }
+      .flydoc.et-paper * { box-sizing: border-box; }
+      .flydoc.et-paper .paper { position: absolute; left: 0; top: 0; width: ${PAPER_WIDTH}px; height: ${PAPER_HEIGHT}px; display: block; }
+      .flydoc.et-paper .v { position: absolute; margin: 0; padding: 0; line-height: 1; white-space: nowrap; font-weight: 700; }
+      .flydoc.et-paper .qr { position: absolute; left: 977px; top: 441px; width: 410px; height: 410px; display: block; padding: 0; border: 0; border-radius: 0; }
+      /* Header */
+      .flydoc.et-paper .ref { right: 62px; top: 74px; font-size: 28px; letter-spacing: 3.2px; color: #ffffff; }
+      .flydoc.et-paper .ref b { font-weight: 700; letter-spacing: 1.6px; }
+      .flydoc.et-paper .subref { left: 494px; top: 288px; font-size: 18.5px; font-weight: 500; letter-spacing: 3.9px; color: #cfd9f2; }
+      /* Route card */
+      .flydoc.et-paper .from-code { left: 107px; top: 508px; font-size: 48px; letter-spacing: -0.04em; }
+      .flydoc.et-paper .from-city { left: 107px; top: 560px; font-size: 18.5px; font-weight: 400; letter-spacing: 0.82px; color: #808b9e; }
+      .flydoc.et-paper .to-code { right: 575px; top: 508px; font-size: 48px; letter-spacing: -0.04em; }
+      .flydoc.et-paper .to-city { right: 575px; top: 560px; font-size: 18.5px; font-weight: 400; letter-spacing: 0.82px; color: #808b9e; }
+      .flydoc.et-paper .dep-time { left: 107px; top: 652px; font-size: 44px; letter-spacing: 6.2px; }
+      .flydoc.et-paper .dep-date { left: 106px; top: 703px; font-size: 18.5px; font-weight: 500; letter-spacing: 0.85px; color: #767e8c; }
+      .flydoc.et-paper .arr-time { right: 567px; top: 652px; font-size: 44px; letter-spacing: 6.2px; }
+      .flydoc.et-paper .arr-date { right: 574px; top: 703px; font-size: 18.5px; font-weight: 500; letter-spacing: 0.85px; color: #767e8c; }
+      .flydoc.et-paper .flight-time { left: 243px; top: 779px; font-size: 17px; font-weight: 500; letter-spacing: 2.7px; color: #7d879a; }
+      /* "STOPS ·" is printed on the artwork, so only the count and the via-list are drawn. */
+      .flydoc.et-paper .stops-count { left: 435px; top: 779px; font-size: 17px; font-weight: 500; letter-spacing: 2.6px; color: #7d879a; }
+      .flydoc.et-paper .stops-via { left: 541px; top: 779px; font-size: 17px; font-weight: 500; letter-spacing: 2.6px; color: #7d879a; }
+      /* Passenger and details */
+      .flydoc.et-paper .pax-name { left: 62px; top: 1006px; font-size: 56px; letter-spacing: -0.7px; }
+      .flydoc.et-paper .g { font-size: 26px; font-weight: 500; letter-spacing: -0.8px; }
+      .flydoc.et-paper .g-ref { left: 61px; top: 1150px; }
+      .flydoc.et-paper .g-date { left: 515px; top: 1150px; }
+      .flydoc.et-paper .g-airline { left: 969px; top: 1150px; }
+      .flydoc.et-paper .g-cabin { left: 61px; top: 1260px; }
+      .flydoc.et-paper .g-seat { left: 516px; top: 1260px; }
+      .flydoc.et-paper .g-routing { left: 970px; top: 1260px; }
+      .flydoc.et-paper .g-type { left: 61px; top: 1370px; }
+      .flydoc.et-paper .g-gender { left: 515px; top: 1370px; }
+      .flydoc.et-paper .g-total { left: 970px; top: 1370px; }
     </style>
-    <div class="head">
-      <div class="head-top">
-        <span class="brand"><img class="brand-logo" src="${esc(brandMark())}" style="width:24px;height:24px" /><span class="word">Flyero<span class="dot">.</span></span></span>
-        <span class="head-right"><span class="badge">${esc(badge)}</span></span>
-      </div>
-      <div class="head-title"><h1>${esc(title)}</h1></div>
-      <p>Issued by Flyero &middot; Electronic document</p>
-    </div>
-    <div class="rule"></div>
-    <div class="sheet">
-    <div class="body">
-      <div class="route">
-        <div class="ports">
-          <div class="port"><b>${esc(originCode)}</b><span>${esc(origin)}</span></div>
-          <i class="flightpath"></i>
-          <div class="port right"><b>${esc(destinationCode)}</b><span>${esc(destination)}</span></div>
-        </div>
-        <div class="times">
-          <div class="time"><small>Departure</small><b>${esc(departureTime)}</b><span>${esc(compactDate(booking.travel_date))}</span></div>
-          <div class="time right"><small>Arrival</small><b>${esc(arrivalTime)}</b><span>${esc(compactDate(landingDate))}</span></div>
-        </div>
-        <div class="meta"><span>Flight time ${esc(booking.flights?.duration ?? "--")}</span><span>${esc(stopsCell)}</span></div>
-      </div>
-      <div class="passenger">
-        <div><small>Passenger</small><span class="name">${esc(booking.passenger_name)}</span></div>
-        ${statusChip("Confirmed", 20, "light")}
-      </div>
-      <div class="grid">${cells}</div>
-      <div class="foot-qr">
-        <img class="qr" src="${esc(qrDataUrl)}" />
-        <small>Scan to verify</small>
-      </div>
-    </div>
-    <div class="terms"><h2>Conditions of carriage and disclaimers</h2><ul>${terms}</ul></div>
-    </div>
-    ${footerBar(11, 22, 54)}
+    <img class="paper" src="${esc(paperUrl())}" alt="" />
+    <span class="v ref"><b>REF</b> ${esc(reference)}</span>
+    <span class="v subref">${esc(reference)}</span>
+    <span class="v from-code">${esc(originCode)}</span>
+    <span class="v from-city">${esc(origin)}</span>
+    <span class="v to-code">${esc(destinationCode)}</span>
+    <span class="v to-city">${esc(destination)}</span>
+    <span class="v dep-time">${esc(clockLabel(departureTime))}</span>
+    <span class="v dep-date">${esc(compactDate(booking.travel_date))}</span>
+    <span class="v arr-time">${esc(clockLabel(arrivalTime))}</span>
+    <span class="v arr-date">${esc(compactDate(landingDate))}</span>
+    <span class="v flight-time">${esc(flightTimeLabel)}</span>
+    <span class="v stops-count">${esc(String(stopCount))}</span>
+    <span class="v stops-via">${esc(stopsVia)}</span>
+    <span class="v pax-name">${esc(booking.passenger_name)}</span>
+    <img class="qr" src="${esc(qrDataUrl)}" alt="" />
+    ${paperCells
+      .map(
+        ([key, value]) =>
+          `<span class="v g ${key}">${esc(value)}</span>`,
+      )
+      .join("\n    ")}
   </div>`;
 }
 
@@ -388,7 +392,7 @@ let sharedLayer: HTMLDivElement | null = null;
 function getLayer() {
   if (!sharedLayer) {
     sharedLayer = document.createElement("div");
-    sharedLayer.style.cssText = `position: fixed; left: -10000px; top: 0; width: ${ETICKET_WIDTH}px;`;
+    sharedLayer.style.cssText = `position: fixed; left: -10000px; top: 0; width: ${PAPER_WIDTH}px;`;
     document.body.appendChild(sharedLayer);
   }
   return sharedLayer;
@@ -419,7 +423,8 @@ async function renderDocumentNow(
   try {
     await document.fonts.ready;
     const canvas = await html2canvas(node, {
-      scale: 2.4,
+      // The e-ticket artwork is already print resolution, the pass card needs the extra samples.
+      scale: kind === "boarding" ? 2.4 : 1.35,
       // A transparent backdrop lets the rounded boarding-pass stock keep its corners.
       backgroundColor: kind === "boarding" ? undefined : "#ffffff",
       useCORS: true,
