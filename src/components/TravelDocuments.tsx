@@ -1,9 +1,9 @@
-import QRCode from "qrcode";
 import jsPDF from "jspdf";
 import html2canvas from "html2canvas";
 import { useState } from "react";
 import type { Booking } from "@/App";
 import { Download, FileText, Printer } from "lucide-react";
+import { flightNumber, ticketQrDataUrl } from "@/lib/ticket";
 
 type DocumentKind = "eticket" | "boarding";
 
@@ -78,13 +78,7 @@ const arrivalDate = (travelDate: string, departure?: string | null, arrival?: st
   return isoDate(date);
 };
 
-export const verifyUrl = (reference: string) => {
-  const origin =
-    typeof window !== "undefined" && window.location.origin
-      ? window.location.origin
-      : "https://flyero.trustonline.workers.dev";
-  return `${origin}/verify?ref=${encodeURIComponent(reference)}`;
-};
+export { verifyUrl } from "@/lib/ticket";
 
 const ETICKET_WIDTH = 794;
 const ETICKET_HEIGHT = 1123;
@@ -240,7 +234,7 @@ export function buildDocumentHtml(
       ["Reference", reference],
       ["Travel date", longDate(booking.travel_date)],
       ["Airline", airline],
-      ["Cabin", "Economy"],
+      ["Flight", flightNumber(booking)],
       ["Seat", seat],
       ["Routing", stopoverLabel],
       ["Passenger type", "Adult"],
@@ -448,12 +442,7 @@ async function renderDocumentNow(
   kind: DocumentKind,
   format: "png" | "jpeg",
 ): Promise<string> {
-  const qrDataUrl = await QRCode.toDataURL(verifyUrl(booking.booking_reference), {
-    margin: 0,
-    width: 512,
-    errorCorrectionLevel: "M",
-    color: { dark: "#101d3d", light: "#ffffff" },
-  });
+  const qrDataUrl = await ticketQrDataUrl(booking);
   const layer = getLayer();
   const host = document.createElement("div");
   host.innerHTML = buildDocumentHtml(booking, kind, qrDataUrl);

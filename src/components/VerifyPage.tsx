@@ -33,6 +33,8 @@ type Verification = {
   duration: string | null;
   stopover_cities: string | null;
   payment_status: string | null;
+  ticket_number: string | null;
+  flight_number: string | null;
 };
 
 // payments are confirmed at the desk, so the row reads a person's words rather than the raw column.
@@ -94,7 +96,8 @@ export default function VerifyPage() {
   }, []);
 
   const verify = useCallback(async (input: string) => {
-    const clean = input.trim().toUpperCase();
+    // A pasted scan result is the whole verification link; keep only the reference it carries.
+    const clean = (referenceFromScan(input) || input.trim()).toUpperCase();
     if (!clean) return;
     setValue(clean);
     setReference(clean);
@@ -353,6 +356,18 @@ export default function VerifyPage() {
                   <dt>Booking status</dt>
                   <dd>{ticket.status === "confirmed" ? "Confirmed" : ticket.status === "cancelled" ? "Cancelled" : "Waiting"}</dd>
                 </div>
+                {ticket.flight_number && (
+                  <div>
+                    <dt>Flight number</dt>
+                    <dd>{ticket.flight_number}</dd>
+                  </div>
+                )}
+                {ticket.ticket_number && (
+                  <div>
+                    <dt>Ticket number</dt>
+                    <dd>{ticket.ticket_number}</dd>
+                  </div>
+                )}
                 <div>
                   <dt>Payment status</dt>
                   <dd>{paymentWords(ticket.payment_status)}</dd>

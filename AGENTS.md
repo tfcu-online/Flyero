@@ -332,6 +332,32 @@ documents are verified by rasterising through `renderDocument()`, not by screens
 Documents are rendered one at a time: `serialise()` queues them because the CSS is embedded in the
 markup and two documents sharing the DOM would bleed styles into each other.
 
+### The ticket QR code
+
+Every QR code a traveller sees comes from `src/lib/ticket.ts` and nowhere else: the boarding pass on
+screen (`TicketQr`, which replaced a call to `api.qrserver.com`), the e-ticket, and the downloadable
+boarding pass. The payload is the verification link plus the flight and ticket numbers:
+
+```
+https://<origin>/verify?ref=FYROC67Y&flight=DL4495&ticket=FY-12345678
+```
+
+`verify_ticket` is looked up by the reference, so a scan still opens the verification page and shows
+that ticket; `VerifyPage` also reduces a pasted scan result to its `ref=` before calling the RPC.
+The payload must hold only what is fixed at issue — reference, flight, ticket number. Seats, boarding
+groups and check-in state change after the documents are out, so putting them in the code made the
+screen disagree with the paper, and it stopped verifying. Check-in keeps the ticket number issued with
+the booking instead of minting a new one, for the same reason: the printed pass already carries it.
+
+`flightNumber()` uses `flights.flight_number` when the flight has one, otherwise `airline_code` plus
+four digits derived from `flight_id`, so every passenger on a flight shows the same number on every
+copy. Migration `20270102110000_add_flight_numbers.sql` adds the column and returns
+`ticket_number`/`flight_number` from `verify_ticket`.
+
+Parity is checked by rendering with `renderDocument()` and decoding the QR out of each image (jsQR or
+`BarcodeDetector`): all three must decode to the same string as `ticketQrPayload(booking)`.
+
+
 ## Admin console
 
 The console is unlocked for 30 minutes by `src/lib/adminSession.ts` (localStorage, refreshed while the
