@@ -282,9 +282,13 @@ as the footer rule, the scroll arrow or the chat launcher has to be mounted in `
 `flights.departure_date` / `flights.arrival_date` and `bookings.arrival_date` come from
 `supabase/migrations/20270101090000_add_schedule_dates.sql` — all nullable, and every write falls back to
 the columns the database already has, so an unmigrated database still saves a route or a correction.
-The inventory form and the Modify booking modal both put **departure date beside departure time** and
-**arrival date beside arrival time** (the form grid is two columns, so the pairs land on their own
-rows). In the modal the departure date is the booking's own `travel_date`, the two times go to the
+Both live in `src/components/AdminForms.tsx` (`FlightFormModal`, `BookingFormModal`), which only draws
+markup: the field names are the ones `saveFlight` and `saveBooking` in `src/App.tsx` read from
+`FormData`, so a field renamed in one place must be renamed in the other. The inventory form and the
+Modify booking modal both put **departure date beside departure time** and **arrival date beside
+arrival time** (the form grid is two columns, so the pairs land on their own rows), and the flight
+number sits beside the airline code. A flight number entered either way is written to the flight row,
+because the number belongs to the flight and every ticket on it must print the same one. In the modal the departure date is the booking's own `travel_date`, the two times go to the
 flight row (the same way airline corrections already do), and the arrival date is pinned on the booking.
 `TravelDocuments` prefers a pinned `arrival_date` and otherwise keeps deriving the landing date from
 the travel date, the times and any stopover.
