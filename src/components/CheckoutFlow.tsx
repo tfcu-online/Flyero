@@ -114,8 +114,8 @@ function GiftCardDetails({ method }: { method: PaymentMethod }) {
       <ProofField name="payment_receipt" label="Receipt (optional)" hint="The till slip or order email, if you have one." onPreview={setReceiptPreview} preview={receiptPreview} />
       <label className="txid-field">
         <span>Gift card code</span>
-        <input name="payment_txid" placeholder="Type the code exactly as printed" autoComplete="off" spellCheck={false} />
-        <small>Copy every character, dashes included. A wrong code cannot be redeemed.</small>
+        <input name="payment_txid" placeholder="Type the code exactly as printed" autoComplete="off" spellCheck={false} required />
+        <small>Required. Copy every character, dashes included — a wrong code cannot be redeemed.</small>
       </label>
       <p className="gift-note"><Clock3 size={14} /> {method.label} payments are verified in under 2 minutes.</p>
     </div>
@@ -149,8 +149,9 @@ function PaymentDetails({ method }: { method: PaymentMethod }) {
           onChange={(event) => setRef(event.target.value)}
           placeholder={crypto ? 'Paste the TXID from your wallet' : 'Reference from your bank or app'}
           autoComplete="off"
+          required
         />
-        <small>Add it after you send the money so we can match the payment automatically instead of waiting for a manual check.</small>
+        <small>Required. Add it after you send the money so we can match the payment instead of waiting for a manual check.</small>
       </label>
       {link && <a className="txid-link" href={link} target="_blank" rel="noreferrer">Check this transaction on the explorer <ArrowRight size={14} /></a>}
     </div>
@@ -241,6 +242,7 @@ export function EnhancedCheckout({ flight, travelDate, passengers, setTravelDate
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
   const [method, setMethod] = useState('');
   const [redeem, setRedeem] = useState(false);
+  const [paid, setPaid] = useState(false);
 
   useEffect(() => {
     void listPaymentMethods().then((list) => setMethods(list.filter((item) => item.active)));
@@ -360,7 +362,7 @@ export function EnhancedCheckout({ flight, travelDate, passengers, setTravelDate
                 <p className="empty-small">No payment method is open right now. Contact support and we will send you a payment link.</p>
               ) : (
                 <>
-                  <PaymentPicker methods={methods} method={method} onPick={setMethod} />
+                  <PaymentPicker methods={methods} method={method} onPick={(kind) => { setMethod(kind); setPaid(false); }} />
                   {!method && <p className="payment-pick-hint">Pick a payment method to open it and see where to send the money.</p>}
                   {method && (
                     <p className="payment-note">
@@ -373,7 +375,21 @@ export function EnhancedCheckout({ flight, travelDate, passengers, setTravelDate
               )}
             </div>
 
-            <button className="primary-button confirm-button" type="submit" disabled={needsPayment && !method}>
+            {needsPayment && (
+              <div className={`paid-confirm ${paid ? 'chosen' : ''}`}>
+                <label>
+                  <input type="checkbox" name="paid_confirmed" checked={paid} onChange={(event) => setPaid(event.target.checked)} />
+                  I have paid
+                </label>
+                <small>
+                  Only tick this once the money has actually left your account and the transaction ID or
+                  payment reference is filled in above. Bookings are checked against the payment we
+                  receive, so an unticked box or a missing reference holds your ticket up.
+                </small>
+              </div>
+            )}
+
+            <button className="primary-button confirm-button" type="submit" disabled={needsPayment && (!method || !paid)}>
               <ShieldCheck size={18} /> Submit booking for confirmation
             </button>
             <p className="secure-note"><ShieldCheck size={15} /> Your booking is reviewed by our team before the e-ticket is issued.</p>

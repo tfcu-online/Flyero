@@ -158,12 +158,15 @@ export function buildDocumentHtml(
     ? stopoverCities.join(" -> ")
     : "Non-stop";
   const stopCount = stopoverCities.length;
-  const landingDate = arrivalDate(
-    booking.travel_date,
-    booking.flights?.departure_time,
-    booking.flights?.arrival_time,
-    booking.flights?.duration,
-  );
+  // An admin can pin the arrival date on the booking; otherwise it follows the times and duration.
+  const landingDate =
+    booking.arrival_date ??
+    arrivalDate(
+      booking.travel_date,
+      booking.flights?.departure_time,
+      booking.flights?.arrival_time,
+      booking.flights?.duration,
+    );
 
   const reference = booking.booking_reference;
   const stopsVia = stopCount

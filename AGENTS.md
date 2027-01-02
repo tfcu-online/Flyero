@@ -192,6 +192,39 @@ and says the e-ticket follows confirmation. Both extra columns fall back with `p
 mobile money are **Fast**, and bank transfer is **Up to 3 days**. The chips are rendered by
 `paymentSpeed()` from `src/lib/site.ts` at checkout, on the Contact page and in the admin payments list.
 
+### Paying at checkout
+
+The reference is compulsory: `payment_txid` carries `required`, and `submitBooking` refuses a payable
+booking with a blank one before it writes anything. Under the payment methods sits the `I HAVE PAID`
+box (`.paid-confirm`), holding a checkbox named `paid_confirmed` plus the note telling the traveller to
+check the money really left and the reference matches. `EnhancedCheckout` keeps that tick in `paid`
+state and disables the submit button until both a method and the tick are present — `submitBooking`
+re-checks the field as well, because a disabled button is not a validation. Picking a different method
+clears the tick. Mileage-covered trips owe nothing, so the box and the reference rule skip them.
+
+## Booking approval and the traveller's notices
+
+Check-in is gated on the booking, not just the route: `CheckIn` in `App.tsx` refuses anything whose
+`status` is not `confirmed` with a message saying the team is still with it, then repeats the old
+`flights.approved` check. So a traveller who has submitted payment but not been approved cannot take a
+seat or reach a boarding pass.
+
+Approving a booking — the verify menu in admin Bookings (`updateBooking`) or the status select in the
+Modify booking modal (`saveBooking`) — writes a notification aimed at that one traveller through
+`notifyBookingConfirmed` (`src/lib/site.ts`). It lands in `notifications` with `user_id` set, which is
+what `listTravellerNotices` reads back; broadcasts and `notification_targets` rows are a different
+channel and deliberately stay in the profile inbox. `useTravellerNotices` (in
+`src/components/TravellerNotices.tsx`) feeds both halves of the UI:
+
+- `NoticeBell` is the header bell. A red dot means unread, opening it marks them read, and the panel
+  keeps a link through to price alerts, which is where the bell used to go.
+- `NoticeBanner` is the strip under the header. It closes on the X or on a tap anywhere outside it,
+  ignoring the first 400 ms so the tap that opened the page does not swallow it.
+
+Both dismiss through `markNotice`, which upserts `notification_reads` (`read_at`, `dismissed_at`), so a
+closed banner stays closed across reloads and devices. The notice is only written when a booking moves
+into `confirmed`, so re-saving an already confirmed booking does not spam the traveller.
+
 ## Support chat
 
 `SupportLauncher` is the only chat entry point and is mounted on every page: `App`, `PolicyPage` and
@@ -206,6 +239,18 @@ sets the `requested` flag that lets the window stay open, and `onChatMinimized` 
 
 Policy pages are rendered outside `App` (`src/main.tsx` switches on the path), so anything global such
 as the footer rule, the scroll arrow or the chat launcher has to be mounted in `PolicyPage` too.
+
+## Flight schedules in the admin console
+
+`flights.departure_date` / `flights.arrival_date` and `bookings.arrival_date` come from
+`supabase/migrations/20270101090000_add_schedule_dates.sql` — all nullable, and every write falls back to
+the columns the database already has, so an unmigrated database still saves a route or a correction.
+The inventory form and the Modify booking modal both put **departure date beside departure time** and
+**arrival date beside arrival time** (the form grid is two columns, so the pairs land on their own
+rows). In the modal the departure date is the booking's own `travel_date`, the two times go to the
+flight row (the same way airline corrections already do), and the arrival date is pinned on the booking.
+`TravelDocuments` prefers a pinned `arrival_date` and otherwise keeps deriving the landing date from
+the travel date, the times and any stopover.
 
 ## Travel documents
 
