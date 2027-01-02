@@ -1195,3 +1195,34 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 3px s
 /* A blocked submit has to look blocked, or travellers keep tapping it. */
 .primary-button:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
 .primary-button:disabled:hover { background: #ff5559; transform: none; }
+
+/* Traveller desk: manual check-in, the delete confirmation and the Super Admin history. */
+.card-icon.danger { border-color: #f6d4d6; color: #c0392b; }
+.card-icon.danger:hover { border-color: #c0392b; background: #fbe3e5; color: #a02c20; }
+.meta-line .meta-checkin { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border: 1px solid #bfe6cd; border-radius: 99px; background: #f1fbf4; color: #1c7c45; font-size: 10px; font-weight: 800; }
+.booking-verify .verify-hint { margin: 0 0 4px; font-size: 11px; line-height: 1.5; color: #7b8aa4; }
+.booking-delete { display: grid; gap: 9px; }
+.booking-delete .delete-question { margin: 0; font-size: 13px; font-weight: 800; color: #1d2b48; }
+.booking-delete .delete-hint { margin: 0; font-size: 11px; line-height: 1.55; color: #7b8aa4; }
+.booking-delete button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; border: 1px solid #e2e7f0; border-radius: 9px; background: #fff; padding: 9px 11px; font-size: 12px; font-weight: 700; color: #475569; }
+.booking-delete button.delete-yes { border-color: #f6d4d6; background: #fdf1f2; color: #c0392b; }
+.booking-delete button.delete-yes:hover { border-color: #c0392b; background: #fbe3e5; color: #a02c20; }
+.booking-delete button.delete-no:hover { border-color: #94a3b8; background: #eef2f8; color: #1e293b; }
+.history-list { display: grid; border-top: 1px solid #edf0f5; }
+.history-row { display: grid; grid-template-columns: 128px 1fr 190px; gap: 14px; align-items: start; padding: 13px 0; border-bottom: 1px solid #edf0f5; }
+.history-action { justify-self: start; padding: 4px 10px; border: 1px solid #e2e7f0; border-radius: 99px; background: #f8fafd; color: #475569; font-size: 10px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
+.history-action.is-confirmed { border-color: #bfe6cd; background: #f1fbf4; color: #1c7c45; }
+.history-action.is-flagged { border-color: #f6d4d6; background: #fdf1f2; color: #c0392b; }
+.history-action.is-deleted { border-color: #f6d4d6; background: #fdf1f2; color: #a02c20; }
+.history-action.is-checked_in { border-color: #c9d9f6; background: #f1f6ff; color: #1d4ed8; }
+.history-who { display: grid; gap: 3px; min-width: 0; }
+.history-who strong { font-size: 12.5px; color: #263653; }
+.history-who small { font-size: 11px; line-height: 1.5; color: #8492a9; }
+.history-who .history-note { color: #61708b; font-style: italic; }
+.history-actor { display: grid; gap: 3px; text-align: right; }
+.history-actor strong { font-size: 11.5px; color: #46566f; }
+.history-actor small { font-size: 10.5px; color: #8492a9; }
+@media (max-width: 760px) {
+  .history-row { grid-template-columns: 1fr; gap: 6px; }
+  .history-actor { text-align: left; }
+}

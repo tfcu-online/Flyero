@@ -18,6 +18,7 @@ import { AdminNotifications } from '@/components/AdminNotifications';
 import { NoticeDialog } from '@/components/NoticeDialog';
 import { addMileageByEmail, DEFAULT_SITE, fetchSiteSettings, getMileageCredits, isGiftCardKind, notifyBookingConfirmed, paymentProofUrl, sendBookingEmail, setMileageCredits as saveMileageCredits, uploadPaymentProof, type SiteSettings } from '@/lib/site';
 import { NoticeBanner, NoticeBell, useTravellerNotices } from '@/components/TravellerNotices';
+import { listBookingHistory, logBookingActivity, notifyBookingFlagged, type BookingActivity, type BookingHistoryEntry } from '@/lib/site';
 import { SupportLauncher } from '@/components/SupportLauncher';
 import ScrollToggle from '@/components/ScrollToggle';
 import { can, fetchAdminProfile, isSuper, type AdminProfile } from '@/lib/admin';
@@ -93,6 +94,8 @@ type View = 'home' | 'results' | 'checkout' | 'admin' | 'checkin' | 'boarding' |
 type SearchMode = 'round' | 'oneway';
 type FlightSource = 'live' | 'isft';
 
+const BOOKING_COLUMNS = '*, flights(origin_code, destination_code, origin_city, destination_city, airline, airline_code, departure_time, arrival_time, duration, stops, stopover_cities, image_url)';
+const HISTORY_LABELS: Record<string, string> = { confirmed: 'Confirm Payment', flagged: 'Flag Payment', cancelled: 'Cancel booking', checked_in: 'Desk check-in', deleted: 'Deleted' };
 const money = (value: number) => '$' + value.toLocaleString('en-US');
 const airlineStyle = (code: string) => { const c = airlineColors[code.toUpperCase()] ?? { bg: '#f1f5fc', color: '#0a1530' }; return { background: c.bg, color: c.color }; };
 const liveFlightToFlight = (flight: LiveFlight): Flight => ({ id: flight.id, origin_code: flight.originCode, origin_city: flight.originCode, destination_code: flight.destinationCode, destination_city: flight.destinationCode, destination_country: 'Live provider', airline: flight.airline, airline_code: flight.airlineCode, departure_time: flight.departureTime, arrival_time: flight.arrivalTime, duration: flight.duration, stops: flight.stops, cabin: 'Economy', price: flight.price, original_price: null, seats_left: 22 + ([...flight.id].reduce((hash, char) => (hash * 31 + char.charCodeAt(0)) % 58, 7) % 58), image_url: cityImages.london, featured: false, active: true, approved: true });
@@ -628,7 +631,7 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
     return () => { document.body.style.overflow = previous; };
-  }, [adminMenu]); const [cardMenu, setCardMenu] = useState<{ id: string; kind: 'menu' | 'docs' | 'verify' } | null>(null);
+  }, [adminMenu]); const [cardMenu, setCardMenu] = useState<{ id: string; kind: 'menu' | 'docs' | 'verify' | 'delete' } | null>(null);
   useEffect(() => {
     if (!cardMenu) return;
     const onDown = (event: MouseEvent) => {
@@ -641,7 +644,11 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
     document.addEventListener('keydown', onKey);
     return () => { document.removeEventListener('mousedown', onDown); document.removeEventListener('keydown', onKey); };
   }, [cardMenu]);
-  const [showForm, setShowForm] = useState(false); const [editing, setEditing] = useState<Flight | null>(null); const [editingBooking, setEditingBooking] = useState<Booking | null>(null); const [cardNote, setCardNote] = useState(''); const revenue = bookings.reduce((sum, booking) => sum + Number(booking.total_amount), 0); const saveFlight = async (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); const form = new FormData(event.currentTarget); const stopoverList = String(form.get('stopover_cities') ?? '').split(',').map((city) => city.trim()).filter(Boolean); const payload = { origin_code: String(form.get('origin_code')), origin_city: String(form.get('origin_city')), destination_code: String(form.get('destination_code')), destination_city: String(form.get('destination_city')), destination_country: String(form.get('destination_country')), airline: String(form.get('airline')), airline_code: String(form.get('airline_code')), departure_date: String(form.get('departure_date') ?? '') || null, departure_time: String(form.get('departure_time')), arrival_date: String(form.get('arrival_date') ?? '') || null, arrival_time: String(form.get('arrival_time')), duration: String(form.get('duration')), price: Number(form.get('price')), seats_left: Number(form.get('seats_left')), image_url: String(form.get('image_url')) || cityImages.london, featured: false, active: true, cabin: 'Economy',
+  useEffect(() => {
+    if (!isSuper(profile)) return;
+    void listBookingHistory().then(setHistory);
+  }, [profile]);
+  const [showForm, setShowForm] = useState(false); const [editing, setEditing] = useState<Flight | null>(null); const [editingBooking, setEditingBooking] = useState<Booking | null>(null); const [cardNote, setCardNote] = useState(''); const [history, setHistory] = useState<BookingHistoryEntry[]>([]); const revenue = bookings.reduce((sum, booking) => sum + Number(booking.total_amount), 0); const saveFlight = async (event: FormEvent<HTMLFormElement>) => { event.preventDefault(); const form = new FormData(event.currentTarget); const stopoverList = String(form.get('stopover_cities') ?? '').split(',').map((city) => city.trim()).filter(Boolean); const payload = { origin_code: String(form.get('origin_code')), origin_city: String(form.get('origin_city')), destination_code: String(form.get('destination_code')), destination_city: String(form.get('destination_city')), destination_country: String(form.get('destination_country')), airline: String(form.get('airline')), airline_code: String(form.get('airline_code')), departure_date: String(form.get('departure_date') ?? '') || null, departure_time: String(form.get('departure_time')), arrival_date: String(form.get('arrival_date') ?? '') || null, arrival_time: String(form.get('arrival_time')), duration: String(form.get('duration')), price: Number(form.get('price')), seats_left: Number(form.get('seats_left')), image_url: String(form.get('image_url')) || cityImages.london, featured: false, active: true, cabin: 'Economy',
     stopover_cities: stopoverList.join(', ') || null,
     stops: stopoverList.length ? stopoverList.length + ' stop' + (stopoverList.length > 1 ? 's' : '') : 'Non-stop' }; // Databases that have not run the schedule-date migration still have to accept a route.
     const writeFlight = async (body: Record<string, unknown>) => editing
@@ -692,12 +699,11 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
     if (patch.status === 'confirmed' && editingBooking.status !== 'confirmed') {
       notifyConfirmed({ ...editingBooking, status: patch.status, travel_date: patch.travel_date });
     }
-    const bookingColumns = '*, flights(origin_code, destination_code, origin_city, destination_city, airline, airline_code, departure_time, arrival_time, duration, stops, stopover_cities, image_url)';
-    let { data } = await supabase.from('bookings').update(patch).eq('id', editingBooking.id).select(bookingColumns).maybeSingle();
+    let { data } = await supabase.from('bookings').update(patch).eq('id', editingBooking.id).select(BOOKING_COLUMNS).maybeSingle();
     if (!data) {
       // Arrival date arrives with a migration; the rest of the correction must still save.
       const rest = Object.fromEntries(Object.entries(patch).filter(([key]) => key !== 'arrival_date'));
-      ({ data } = await supabase.from('bookings').update(rest).eq('id', editingBooking.id).select(bookingColumns).maybeSingle());
+      ({ data } = await supabase.from('bookings').update(rest).eq('id', editingBooking.id).select(BOOKING_COLUMNS).maybeSingle());
     }
     if (data) onBookingsChange(bookings.map((booking) => booking.id === editingBooking.id ? data as Booking : booking));
     setEditingBooking(null);
@@ -712,15 +718,67 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
       createdBy: profile.user_id,
     });
   };
-  const removeFlight = async (id: string) => { await supabase.from('flights').delete().eq('id', id); onFlightsChange(flights.filter((flight) => flight.id !== id)); }; const toggleApproval = async (flight: Flight) => { const { data } = await supabase.from('flights').update({ approved: !flight.approved }).eq('id', flight.id).select().maybeSingle(); if (data) onFlightsChange(flights.map((f) => f.id === flight.id ? data as Flight : f)); }; const updateBooking = async (id: string, status: string) => {
+  const removeFlight = async (id: string) => { await supabase.from('flights').delete().eq('id', id); onFlightsChange(flights.filter((flight) => flight.id !== id)); }; const toggleApproval = async (flight: Flight) => { const { data } = await supabase.from('flights').update({ approved: !flight.approved }).eq('id', flight.id).select().maybeSingle(); if (data) onFlightsChange(flights.map((f) => f.id === flight.id ? data as Flight : f)); }; const actor = { id: profile.user_id, name: profile.full_name ?? profile.email, email: profile.email };
+  const logActivity = (booking: Booking, action: BookingActivity, note?: string) =>
+    void logBookingActivity({ booking, action, note, actor });
+  const loadHistory = async () => setHistory(await listBookingHistory());
+  const manualCheckIn = async (booking: Booking) => {
+    setCardMenu(null);
+    if (booking.checkin_status === 'checked_in') {
+      setCardNote(`${booking.passenger_name} is already checked in${booking.seat_number ? ` in seat ${booking.seat_number}` : ''}.`);
+      return;
+    }
+    if (booking.status !== 'confirmed') {
+      setCardNote(`Confirm the payment for ${booking.booking_reference} before checking this traveller in.`);
+      return;
+    }
+    const seat = booking.seat_number || `${Math.floor(Math.random() * 28) + 2}${['A', 'B', 'C', 'D', 'E', 'F'][Math.floor(Math.random() * 6)]}`;
+    const boardingGroup = booking.boarding_group || ['A', 'B', 'C'][Math.floor(Math.random() * 3)];
+    const ticketNumber = booking.ticket_number || `FY-${Date.now().toString().slice(-8)}`;
+    const { data, error } = await supabase
+      .from('bookings')
+      .update({ checkin_status: 'checked_in', checked_in_at: new Date().toISOString(), seat_number: seat, boarding_group: boardingGroup, ticket_number: ticketNumber })
+      .eq('id', booking.id)
+      .select(BOOKING_COLUMNS)
+      .maybeSingle();
+    if (error || !data) {
+      setCardNote(`Check-in failed for ${booking.booking_reference}: ${error?.message ?? 'please try again'}.`);
+      return;
+    }
+    const checked = data as Booking;
+    onBookingsChange(bookings.map((item) => (item.id === checked.id ? checked : item)));
+    setCardNote(`${checked.passenger_name} is checked in · seat ${seat} · group ${boardingGroup} · ticket ${ticketNumber}. Their boarding pass is ready to download.`);
+    logActivity(checked, 'checked_in', `Checked in at the desk · seat ${seat} · group ${boardingGroup}`);
+    void loadHistory();
+  };
+  const deleteBooking = async (booking: Booking) => {
+    setCardMenu(null);
+    const logged = await logBookingActivity({ booking, action: 'deleted', note: 'Deleted from the traveller desk', actor });
+    if (logged) {
+      setCardNote(`Nothing was deleted, because the history entry could not be written (${logged}). Run supabase/migrations/20270102090000_add_booking_history.sql, then try again.`);
+      return;
+    }
+    const { error } = await supabase.from('bookings').delete().eq('id', booking.id);
+    if (error) {
+      setCardNote(`Could not delete ${booking.booking_reference}: ${error.message}`);
+      return;
+    }
+    onBookingsChange(bookings.filter((item) => item.id !== booking.id));
+    setCardNote(`${booking.booking_reference} deleted from the traveller desk. The record stays in booking history for the Super Admin.`);
+    void loadHistory();
+  };
+  const updateBooking = async (id: string, status: string) => {
     await supabase.from('bookings').update({ status }).eq('id', id);
     onBookingsChange(bookings.map((booking) => booking.id === id ? { ...booking, status } : booking));
     const target = bookings.find((booking) => booking.id === id);
-    if (status === 'confirmed' && target) {
+    if (!target) return;
+    const moved = { ...target, status };
+    if (status === 'confirmed') {
       if (target.status !== 'confirmed') {
         void addMileageByEmail(target.passenger_email, MILEAGE_PER_BOOKING);
         void supabase.from('bookings').update({ mileage_awarded: true }).eq('id', id);
         notifyConfirmed(target);
+        logActivity(moved, 'confirmed', 'Payment confirmed at the desk');
       }
       void sendBookingEmail({
         email: target.passenger_email,
@@ -734,6 +792,36 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
         note: 'Your payment is confirmed and your e-ticket is issued. Download it from My trips.',
       });
     }
+    if (status === 'rejected') {
+      void sendBookingEmail({
+        email: target.passenger_email,
+        name: target.passenger_name,
+        reference: target.booking_reference,
+        origin: target.flights?.origin_city,
+        destination: target.flights?.destination_city,
+        travelDate: target.travel_date,
+        total: money(Number(target.total_amount)),
+        note: 'There is a problem with your payment. Check the amount and the reference, try again, or contact support through the live chat.',
+      });
+      logActivity(moved, 'flagged', 'Payment flagged at the desk');
+      if (target.user_id) {
+        void notifyBookingFlagged({
+          userId: target.user_id,
+          reference: target.booking_reference,
+          route: target.flights ? `${target.flights.origin_city} → ${target.flights.destination_city}` : 'your flight',
+          travelDate: dateLabel(target.travel_date),
+          createdBy: profile.user_id,
+        });
+        setCardNote(`${target.booking_reference} flagged. The traveller has been notified to try again or open the live chat.`);
+      } else {
+        setCardNote(`${target.booking_reference} flagged and emailed. No traveller account is linked, so nothing was pushed to a bell.`);
+      }
+    }
+    if (status === 'cancelled') {
+      logActivity(moved, 'cancelled', 'Booking cancelled at the desk');
+      setCardNote(`${target.booking_reference} cancelled.`);
+    }
+    void loadHistory();
   }; return <main className="admin-shell">
       <aside className={`admin-side ${adminMenu ? 'is-open' : ''}`}>
         <div className="admin-side-brand">
@@ -790,12 +878,13 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
                       <span className="pax-date">{dateLabel(booking.travel_date)}</span>
                       {booking.payment_method && <span className="meta-method">{paymentLabel(booking.payment_method)}</span>}
                       {Number(booking.mileage_used) > 0 && <span className="meta-mileage">{formatMiles(Number(booking.mileage_used))} redeemed</span>}
+                      {booking.checkin_status === 'checked_in' && <span className="meta-checkin">Checked in{booking.seat_number ? ` · ${booking.seat_number}` : ''}</span>}
                     </span>
                   </div>
                   <div className="booking-card-side">
                     <span className="amount">{money(Number(booking.total_amount))}</span>
                     <span className={booking.status === 'confirmed' ? 'paid-chip' : booking.status === 'pending' ? 'warning-chip' : 'danger-chip'}>
-                      {booking.status === 'confirmed' ? 'Verified' : booking.status === 'rejected' ? 'Rejected' : booking.status === 'cancelled' ? 'Cancelled' : 'Waiting'}
+                      {booking.status === 'confirmed' ? 'PAID' : booking.status === 'rejected' ? 'Flagged' : booking.status === 'cancelled' ? 'Cancelled' : 'Waiting'}
                     </span>
                     <div className={`card-menu ${cardMenu?.id === booking.id && cardMenu.kind === 'menu' ? 'is-open' : ''}`}>
                       <button
@@ -848,6 +937,28 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
                           >
                             <Pencil size={16} />
                           </button>
+                          <button
+                            className={`card-icon ${booking.checkin_status === 'checked_in' ? 'is-done' : ''}`}
+                            title={booking.checkin_status === 'checked_in' ? 'This traveller is checked in' : 'Check this traveller in'}
+                            aria-label="Check this traveller in"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              void manualCheckIn(booking);
+                            }}
+                          >
+                            <QrCode size={16} />
+                          </button>
+                          <button
+                            className="card-icon danger"
+                            title="Delete this booking"
+                            aria-label="Delete this booking"
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              setCardMenu({ id: booking.id, kind: 'delete' });
+                            }}
+                          >
+                            <Trash2 size={16} />
+                          </button>
                         </div>
                       )}
                     </div>
@@ -872,17 +983,18 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
                           <ImageIcon size={16} /> {index === 0 ? 'Open card photo' : 'Open receipt'}
                         </button>
                       ))}
+                      <p className="verify-hint">Confirm the payment once it has landed. Flag it if the money or the reference does not add up — the traveller is told to try again or open the live chat.</p>
                       <button
                         className="verify-yes"
                         onClick={() => { setCardMenu(null); void updateBooking(booking.id, 'confirmed'); }}
                       >
-                        <BadgeCheck size={15} /> Verify booking
+                        <BadgeCheck size={15} /> Confirm Payment
                       </button>
                       <button
                         className="verify-no"
                         onClick={() => { setCardMenu(null); void updateBooking(booking.id, 'rejected'); }}
                       >
-                        <X size={15} /> Reject booking
+                        <X size={15} /> Flag Payment
                       </button>
                       <button
                         className="verify-cancel"
@@ -890,6 +1002,19 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
                       >
                         <Ban size={15} /> Cancel booking
                       </button>
+                    </div>
+                  )}
+                  {cardMenu?.id === booking.id && cardMenu.kind === 'delete' && (
+                    <div className="booking-docs booking-delete" onMouseDown={(event) => event.stopPropagation()}>
+                      <p className="delete-question">Delete this booking?</p>
+                      <p className="delete-hint">
+                        {booking.passenger_name} · REF {booking.booking_reference} · {booking.flights ? `${booking.flights.origin_city} → ${booking.flights.destination_city}` : 'Flight removed'}.
+                        {' '}It leaves the traveller desk and the traveller&apos;s own trips. The record stays in booking history for the Super Admin.
+                      </p>
+                      <button className="delete-yes" onClick={() => void deleteBooking(booking)}>
+                        <Trash2 size={15} /> Delete booking
+                      </button>
+                      <button className="delete-no" onClick={() => setCardMenu(null)}>Cancel</button>
                     </div>
                   )}
                   {cardMenu?.id === booking.id && cardMenu.kind === 'docs' && (
@@ -904,6 +1029,43 @@ function Admin({ flights, bookings, profile, onBack, onFlightsChange, onBookings
                 </div>
               ))}
             </div>
+          </section>
+        )}
+        {isSuper(profile) && (
+          <section className="panel full-panel">
+            <div className="panel-heading">
+              <div>
+                <span className="eyebrow coral"><span /> History</span>
+                <h2>Booking history</h2>
+                <p>Every desk action, including bookings that were deleted. The aggregate view is Super Admin only — sub admins never see it.</p>
+              </div>
+              <button className="outline-button" onClick={() => void loadHistory()}>Refresh</button>
+            </div>
+            {history.length === 0 ? (
+              <p className="empty-small">Nothing recorded yet. Confirming, flagging, checking in, cancelling or deleting a booking writes a line here.</p>
+            ) : (
+              <div className="history-list">
+                {history.map((entry) => (
+                  <div className="history-row" key={entry.id}>
+                    <span className={`history-action is-${entry.action}`}>{HISTORY_LABELS[entry.action] ?? entry.action}</span>
+                    <div className="history-who">
+                      <strong>{entry.passenger_name ?? 'Traveller removed'}</strong>
+                      <small>
+                        REF {entry.booking_reference ?? '—'} · {entry.route ?? 'Flight removed'}
+                        {entry.travel_date ? ` · ${dateLabel(entry.travel_date)}` : ''}
+                        {entry.total_amount !== null ? ` · ${money(Number(entry.total_amount))}` : ''}
+                        {entry.status ? ` · was ${entry.status}` : ''}
+                      </small>
+                      {entry.note && <small className="history-note">{entry.note}</small>}
+                    </div>
+                    <div className="history-actor">
+                      <strong>{entry.actor_name ?? entry.actor_email ?? 'Unknown admin'}</strong>
+                      <small>{new Date(entry.created_at).toLocaleString()}</small>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </section>
         )}
         {tab === 'bookings' && <ManifestManager bookings={bookings} onBookingsChange={onBookingsChange} />}{tab === 'travellers' && <AdminTravellers bookings={bookings} />}{tab === 'site' && isSuper(profile) && <AdminSite />}{tab === 'payments' && isSuper(profile) && <AdminPayments />}{tab === 'notifications' && isSuper(profile) && <AdminNotifications adminId={profile.user_id} />}{tab === 'team' && can(profile, 'team') && <AdminTeam />}{tab === 'security' && <AdminSecurity me={profile} />}{editingBooking && <div className="modal-backdrop" onMouseDown={() => setEditingBooking(null)}><form className="modal" onSubmit={saveBooking} onMouseDown={(event) => event.stopPropagation()}><div className="modal-heading"><div><span className="eyebrow coral"><span /> Booking {editingBooking.booking_reference}</span><h2>Modify booking</h2></div><button type="button" onClick={() => setEditingBooking(null)}><X /></button></div><div className="form-grid"><label>Passenger name<input name="passenger_name" defaultValue={editingBooking.passenger_name} required /></label><label>Email<input type="email" name="passenger_email" defaultValue={editingBooking.passenger_email ?? ''} required /></label><label>Phone<input name="passenger_phone" defaultValue={editingBooking.passenger_phone ?? ''} /></label><label>Departure date<input type="date" name="travel_date" defaultValue={editingBooking.travel_date} required /></label><label>Departure time<input name="departure_time" defaultValue={editingBooking.flights?.departure_time ?? ''} placeholder="e.g. 9:10 AM" /></label><label>Arrival date<input type="date" name="arrival_date" defaultValue={editingBooking.arrival_date ?? ''} /></label><label>Arrival time<input name="arrival_time" defaultValue={editingBooking.flights?.arrival_time ?? ''} placeholder="e.g. 5:05 PM" /></label><label>Gender<select name="passenger_gender" defaultValue={editingBooking.passenger_gender ?? 'Female'}><option>Female</option><option>Male</option><option>Prefer not to say</option></select></label><label>Airline<input name="airline" defaultValue={editingBooking.flights?.airline ?? ''} placeholder="e.g. British Airways" /></label><label>Airline code<input name="airline_code" maxLength={3} defaultValue={editingBooking.flights?.airline_code ?? ''} placeholder="e.g. BA" /></label><label>Seat<input name="seat_number" defaultValue={editingBooking.seat_number ?? ''} /></label><label>Total (USD)<input type="number" step="0.01" name="total_amount" defaultValue={Number(editingBooking.total_amount)} required /></label><label>Status<select name="status" defaultValue={editingBooking.status}><option value="confirmed">Confirmed</option><option value="pending">Pending</option><option value="cancelled">Cancelled</option></select></label></div><button className="primary-button" type="submit">Save changes</button></form></div>}{showForm && <div className="modal-backdrop" onMouseDown={() => setShowForm(false)}><form className="modal" onSubmit={saveFlight} onMouseDown={(event) => event.stopPropagation()}><div className="modal-heading"><div><span className="eyebrow coral"><span /> {editing ? 'Edit route' : 'New route'}</span><h2>{editing ? 'Update flight' : 'Simulate a flight'}</h2></div><button type="button" onClick={() => setShowForm(false)}><X /></button></div><div className="form-grid"><label>Origin city<input name="origin_city" defaultValue={editing?.origin_city} required /></label><label>Origin code<input name="origin_code" defaultValue={editing?.origin_code} maxLength={3} required /></label><label>Destination city<input name="destination_city" defaultValue={editing?.destination_city} required /></label><label>Destination code<input name="destination_code" defaultValue={editing?.destination_code} maxLength={3} required /></label><label>Country<input name="destination_country" defaultValue={editing?.destination_country} required /></label><label>Airline<input name="airline" defaultValue={editing?.airline} required /></label><label>Airline code<input name="airline_code" defaultValue={editing?.airline_code} maxLength={3} required /></label><label>Price (USD)<input type="number" name="price" defaultValue={editing?.price} required /></label><label>Departure date<input type="date" name="departure_date" defaultValue={editing?.departure_date ?? ''} /></label><label>Departure time<input name="departure_time" defaultValue={editing?.departure_time} placeholder="e.g. 9:10 AM" required /></label><label>Arrival date<input type="date" name="arrival_date" defaultValue={editing?.arrival_date ?? ''} /></label><label>Arrival time<input name="arrival_time" defaultValue={editing?.arrival_time} placeholder="e.g. 5:05 PM" required /></label><label>Duration<input name="duration" defaultValue={editing?.duration} required /></label><label>Seats<input type="number" name="seats_left" defaultValue={editing?.seats_left ?? 9} required /></label><label className="wide-field">Stopover cities (comma separated)<input name="stopover_cities" defaultValue={editing?.stopover_cities ?? ''} placeholder="e.g. Cairo, Nairobi - leave empty for non-stop" /></label><label className="wide-field">Destination image URL<input name="image_url" defaultValue={editing?.image_url} placeholder="Paste a landscape image URL" /></label></div><button className="primary-button" type="submit">{editing ? 'Save changes' : 'Create flight'}</button></form></div>}</div>

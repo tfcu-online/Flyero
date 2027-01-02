@@ -225,6 +225,37 @@ Both dismiss through `markNotice`, which upserts `notification_reads` (`read_at`
 closed banner stays closed across reloads and devices. The notice is only written when a booking moves
 into `confirmed`, so re-saving an already confirmed booking does not spam the traveller.
 
+## Traveller desk actions and booking history
+
+The desk on the admin Overview lists every booking. Each card's three-dot menu holds the actions:
+confirm or flag the payment, download the documents, modify the booking, check the traveller in, and
+delete the booking.
+
+- **Confirm Payment** (`updateBooking(id, 'confirmed')`) sets the booking to `confirmed`, which the
+  desk paints **PAID**, awards mileage, emails the e-ticket, and pushes the approval notice to the
+  traveller's bell.
+- **Flag Payment** (`updateBooking(id, 'rejected')`, desk chip **Flagged**) emails the traveller and
+  writes `notifyBookingFlagged` — a notification telling them there is a problem with their payment,
+  to try again or open the support live chat. Bookings with no linked `user_id` only get the email;
+  the desk note says so.
+- **Cancel booking** stays exactly as it was, now with a history line.
+- **Check this traveller in** (`manualCheckIn`) is the desk's manual check-in: it needs a confirmed
+  booking, then writes `checkin_status`, `checked_in_at`, a seat, a boarding group and a ticket
+  number the same way the traveller's own check-in does. The card shows a **Checked in · seat** pill
+  and the QR icon turns green; pressing it again only repeats the seat.
+- **Delete** (trash icon) opens a confirmation offering *Delete booking* or *Cancel*. Deleting writes
+  the history row first and only then removes the booking, so a booking is never lost without its
+  trail. If the history write fails nothing is deleted and the desk says which migration to run.
+
+`booking_history` (`supabase/migrations/20270102090000_add_booking_history.sql`) is append-only and
+holds the booking as it stood, the action, the note, and who did it. There is no foreign key, so the
+rows outlive deleted bookings. Reading it is a Super Admin privilege —
+`booking_history_super_read` calls `public.is_super_admin()`, while any admin may insert. The
+**Booking history** panel under the desk renders only for `isSuper(profile)`, and a sub admin gets an
+empty result from `listBookingHistory` even if they call it directly. Labels come from
+`HISTORY_LABELS` in `App.tsx` (`Confirm Payment`, `Flag Payment`, `Cancel booking`, `Desk check-in`,
+`Deleted`).
+
 ## Support chat
 
 `SupportLauncher` is the only chat entry point and is mounted on every page: `App`, `PolicyPage` and

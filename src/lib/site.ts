@@ -296,6 +296,106 @@ export async function listMyNotifications(): Promise<AppNotification[]> {
   return (data as AppNotification[]) ?? [];
 }
 
+/** What the traveller desk records about a booking. */
+export type BookingActivity = 'confirmed' | 'flagged' | 'cancelled' | 'checked_in' | 'deleted';
+
+export type BookingHistoryEntry = {
+  id: string;
+  booking_reference: string | null;
+  passenger_name: string | null;
+  passenger_email: string | null;
+  route: string | null;
+  travel_date: string | null;
+  total_amount: number | string | null;
+  status: string | null;
+  payment_method: string | null;
+  action: BookingActivity;
+  note: string | null;
+  actor_name: string | null;
+  actor_email: string | null;
+  created_at: string;
+};
+
+type HistoryBooking = {
+  id: string;
+  booking_reference: string;
+  passenger_name: string;
+  passenger_email: string;
+  travel_date: string;
+  status: string;
+  total_amount?: number | string | null;
+  payment_method?: string | null;
+  payment_txid?: string | null;
+  seat_number?: string | null;
+  boarding_group?: string | null;
+  flights?: { origin_city: string; destination_city: string } | null;
+};
+
+/**
+ * Writes one line of desk history. Call it before the booking is changed or removed — the row is the
+ * only copy left once a booking is deleted.
+ */
+export async function logBookingActivity(input: {
+  booking: HistoryBooking;
+  action: BookingActivity;
+  actor: { id?: string | null; name?: string | null; email?: string | null };
+  note?: string;
+}): Promise<string | null> {
+  const { booking, action, actor, note } = input;
+  const { error } = await supabase.from('booking_history').insert({
+    booking_id: booking.id,
+    booking_reference: booking.booking_reference,
+    passenger_name: booking.passenger_name,
+    passenger_email: booking.passenger_email,
+    route: booking.flights ? `${booking.flights.origin_city} → ${booking.flights.destination_city}` : null,
+    travel_date: booking.travel_date || null,
+    total_amount: booking.total_amount ?? null,
+    status: booking.status,
+    payment_method: booking.payment_method ?? null,
+    payment_txid: booking.payment_txid ?? null,
+    seat_number: booking.seat_number ?? null,
+    boarding_group: booking.boarding_group ?? null,
+    action,
+    note: note ?? null,
+    actor_id: actor.id ?? null,
+    actor_name: actor.name ?? null,
+    actor_email: actor.email ?? null,
+  });
+  return error?.message ?? null;
+}
+
+/** The aggregate desk history. The select policy answers only for a Super Admin. */
+export async function listBookingHistory(limit = 200): Promise<BookingHistoryEntry[]> {
+  const { data, error } = await supabase
+    .from('booking_history')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(limit);
+  if (error || !data) return [];
+  return data as BookingHistoryEntry[];
+}
+
+/** Tells one traveller their payment could not be confirmed, and how to put it right. */
+export async function notifyBookingFlagged(input: {
+  userId: string;
+  reference: string;
+  route: string;
+  travelDate: string;
+  createdBy?: string | null;
+}): Promise<string | null> {
+  const { error } = await supabase.from('notifications').insert({
+    title: 'Problem with your payment — try again or chat to support',
+    body:
+      `We could not confirm the payment for ${input.route} on ${input.travelDate} (REF ${input.reference}). ` +
+      'Check the amount and the reference you sent, then try again from your booking, or contact support through the live chat and we will sort it out with you.',
+    audience: 'selected',
+    user_id: input.userId,
+    severity: 'error',
+    created_by: input.createdBy ?? null,
+  });
+  return error?.message ?? null;
+}
+
 /** A notification aimed at one traveller, with that traveller's read / dismissed state. */
 export type TravellerNotice = {
   id: string;
