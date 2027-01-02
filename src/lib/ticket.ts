@@ -9,11 +9,16 @@ import QRCode from "qrcode";
  * Nothing mutable goes in: no seat, no boarding group, no check-in state. Those change after the
  * documents are issued, and the code on a printed pass must still be the code we verify.
  */
-export type TicketIdentity = {
-  booking_reference: string;
+export type FlightIdentity = {
   flight_id?: string | null;
+  airline_code?: string | null;
+  flight_number?: string | null;
+};
+
+export type TicketIdentity = FlightIdentity & {
+  booking_reference: string;
   ticket_number?: string | null;
-  flights?: { airline_code?: string | null; flight_number?: string | null } | null;
+  flights?: FlightIdentity | null;
 };
 
 export const CANONICAL_ORIGIN = "https://flyero.trustonline.workers.dev";
@@ -31,12 +36,16 @@ const stableDigits = (seed: string) => {
   return String(1000 + hash);
 };
 
-/** The airline flight number. Set one on the flight and it wins; otherwise it is derived and stable. */
-export const flightNumber = (booking: TicketIdentity) => {
-  const stored = (booking.flights?.flight_number ?? "").trim().toUpperCase();
+/**
+ * The airline flight number. Set one on the flight and it wins; otherwise it is derived and stable.
+ * Takes a booking (whose flight hangs off `flights`) or a flight row from the inventory.
+ */
+export const flightNumber = (identity: FlightIdentity & { booking_reference?: string | null; flights?: FlightIdentity | null }) => {
+  const stored = (identity.flights?.flight_number ?? identity.flight_number ?? "").trim().toUpperCase();
   if (stored) return stored;
-  const code = (booking.flights?.airline_code ?? "").trim().toUpperCase() || "FY";
-  return `${code}${stableDigits(booking.flight_id || booking.booking_reference)}`;
+  const code = (identity.flights?.airline_code ?? identity.airline_code ?? "").trim().toUpperCase() || "FY";
+  const seed = identity.flight_id || identity.flights?.flight_id || identity.booking_reference || "";
+  return `${code}${stableDigits(seed)}`;
 };
 
 /** The exact string behind every ticket QR code. */
