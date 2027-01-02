@@ -234,6 +234,15 @@ photo behind the route card, the passenger strip with the green CONFIRMED tick, 
 grid, the QR block with its SCAN TO VERIFY caption, and the red footer strip whose notice must stay on
 one line between the logo and the plane icon.
 
+html2canvas measures a font's ascent by appending a hidden 1px `<img>` probe to `<body>`,
+and Tailwind's preflight makes every `<img>` a block box. The probe then drops onto the next
+line, so html2canvas reads a whole line box as the ascent and draws every text run about
+0.4em too low — visible as values sitting under their labels. `renderDocumentNow()` adds a
+temporary `body > div[style*="white-space: nowrap"] > img{display:inline-block}` rule around
+the render to keep the probe inline. Keep that rule (or drop the preflight `img` block rule):
+without it the exported PNG and PDF drift below the layout the CSS describes, which is why the
+documents are verified by rasterising through `renderDocument()`, not by screenshotting the DOM.
+
 Documents are rendered one at a time: `serialise()` queues them because the CSS is embedded in the
 markup and two documents sharing the DOM would bleed styles into each other.
 
