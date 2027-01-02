@@ -35,6 +35,17 @@ type Verification = {
   payment_status: string | null;
 };
 
+// payments are confirmed at the desk, so the row reads a person's words rather than the raw column.
+const PAYMENT_WORDS: Record<string, string> = {
+  paid: "Paid",
+  unpaid: "Unpaid",
+  pending: "Awaiting confirmation",
+  flagged: "Flagged",
+  cancelled: "Cancelled",
+};
+const paymentWords = (value: string | null) =>
+  value ? PAYMENT_WORDS[value.toLowerCase()] ?? value : "Waiting";
+
 const longDate = (value: string) =>
   new Date(`${value}T12:00:00`).toLocaleDateString("en-US", {
     weekday: "long",
@@ -344,7 +355,7 @@ export default function VerifyPage() {
                 </div>
                 <div>
                   <dt>Payment status</dt>
-                  <dd>{ticket.payment_status === "paid" ? "Paid" : ticket.payment_status ?? "Waiting"}</dd>
+                  <dd>{paymentWords(ticket.payment_status)}</dd>
                 </div>
                 <div>
                   <dt>Fare paid</dt>
